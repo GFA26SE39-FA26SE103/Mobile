@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/push_notifications.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_mode.dart';
 import '../../data/providers.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
@@ -140,6 +141,26 @@ class MeScreen extends ConsumerWidget {
         AppCard(
           padding: EdgeInsets.zero,
           child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(children: [
+                Icon(Icons.dark_mode_outlined, color: c.textMuted),
+                const SizedBox(width: 16),
+                const Expanded(child: Text('Theme')),
+                SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
+                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                  ],
+                  selected: {ref.watch(themeModeProvider)},
+                  onSelectionChanged: (s) => ref.read(themeModeProvider.notifier).set(s.first),
+                ),
+              ]),
+            ),
+            Divider(height: 1, color: c.border),
             ValueListenableBuilder<PushStatus>(
               valueListenable: ref.watch(pushRegistrationProvider).status,
               builder: (context, status, _) {

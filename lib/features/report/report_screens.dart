@@ -149,7 +149,7 @@ class _ReportDescribeScreenState extends ConsumerState<ReportDescribeScreen> {
           decoration: const InputDecoration(hintText: 'E.g. A bottle broke at the end of aisle 4, the floor is wet and slippery.'),
         ),
         const SizedBox(height: 4),
-        Wrap(spacing: 10, runSpacing: 10, children: [
+        Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
           _AddTile(
             icon: _listening ? Icons.stop_circle_outlined : Icons.mic_none,
             label: _listening ? 'Listening… tap to stop' : 'Speak',

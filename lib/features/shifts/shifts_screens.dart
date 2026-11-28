@@ -116,24 +116,27 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
                     _ShiftRow(shift: shift, swap: swaps[shift.shiftId], incoming: incoming[shift.shiftId]),
                   const SizedBox(height: 10),
                 ],
-              const SizedBox(height: 8),
-              AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                onTap: () => context.go('/shifts/swaps'),
-                child: Row(children: [
-                  Icon(Icons.swap_horiz, color: context.colors.primary),
-                  const SizedBox(width: 10),
-                  const Expanded(child: Text('Swap requests', style: TextStyle(fontWeight: FontWeight.w600))),
-                  if (awaiting > 0) ...[
-                    Pill(label: '$awaiting', fg: context.colors.onPrimary, bg: context.colors.danger, solid: true),
-                    const SizedBox(width: 6),
-                  ],
-                  Icon(Icons.chevron_right, color: context.colors.textDim),
-                ]),
-              ),
             ]),
           );
         },
+      ),
+      // Pinned to the bottom of the screen, above the tab bar.
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          onTap: () => context.go('/shifts/swaps'),
+          child: Row(children: [
+            Icon(Icons.swap_horiz, color: context.colors.primary),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Swap requests', style: TextStyle(fontWeight: FontWeight.w600))),
+            if (awaiting > 0) ...[
+              Pill(label: '$awaiting', fg: context.colors.onPrimary, bg: context.colors.danger, solid: true),
+              const SizedBox(width: 6),
+            ],
+            Icon(Icons.chevron_right, color: context.colors.textDim),
+          ]),
+        ),
       ),
     );
   }
@@ -248,29 +251,15 @@ class _TodayCard extends StatelessWidget {
               : Pill(label: startsIn(shift.start, shift.end, now), fg: c.primary, bg: c.primaryTint),
         ]),
         const SizedBox(height: 6),
-        Text('${shift.label} · ${timeRange(shift.start, shift.end)}', style: theme.titleLarge),
-        const SizedBox(height: 14),
         Row(children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(color: c.primaryTint, borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.point_of_sale_outlined, color: c.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(shift.zoneName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              if (shift.placeDetail.isNotEmpty) Text(shift.placeDetail, style: theme.bodySmall),
-              if (shift.teammates.isNotEmpty) Text('With ${shift.teammates.join(', ')}', style: theme.bodySmall),
-            ]),
-          ),
+          Expanded(child: Text('${shift.label} · ${timeRange(shift.start, shift.end)}', style: theme.titleLarge)),
           Icon(Icons.chevron_right, color: c.textDim, semanticLabel: 'Shift detail'),
         ]),
-        const SizedBox(height: 16),
+        // Zone and check-in time live in Shift detail.
         if (shift.isCheckedIn)
-          FactLine(icon: Icons.notifications_active_outlined, text: 'Checked in at ${hm(shift.checkedInAt!)}. Task offers for ${shift.zoneName} are on.', strong: true)
+          const SizedBox.shrink()
         else if (!ended) ...[
+          const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: busy ? null : onCheckIn,
             icon: busy
@@ -284,8 +273,10 @@ class _TodayCard extends StatelessWidget {
           else
             Text('Check-in opens 15 min before the shift. Task offers for ${shift.zoneName} reach you only while you are checked in.',
                 style: theme.bodySmall),
-        ] else
+        ] else ...[
+          const SizedBox(height: 10),
           Text('This shift has ended.', style: theme.bodySmall),
+        ],
       ]),
     );
   }
@@ -400,9 +391,7 @@ class ShiftDetailScreen extends ConsumerWidget {
             onPressed: () => context.go('/shifts/$shiftId/swap'),
             icon: const Icon(Icons.swap_horiz),
             label: const Text('Swap shift'),
-          )
-        else
-          Text('A shift cannot be swapped after it has started.', style: theme.bodySmall, textAlign: TextAlign.center),
+          ),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: () => context.go('/shifts'), child: const Text('Back to my shifts')),
       ]),
@@ -438,21 +427,13 @@ class CheckedInScreen extends ConsumerWidget {
             const SizedBox(height: 14),
             Text("You're checked in", style: theme.headlineSmall),
             const SizedBox(height: 4),
-            Text('${shift.label} shift · ${timeRange(shift.start, shift.end)}', style: const TextStyle(fontWeight: FontWeight.w500)),
-            const SizedBox(height: 2),
-            Text('Checked in at ${hm(shift.checkedInAt!)}${shift.storeName.isEmpty ? '' : ' · ${shift.storeName}'}', style: theme.bodySmall),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(shift.zoneName, style: theme.titleMedium)),
-              Pill(label: 'Live', fg: c.primary, bg: c.primaryTint, dot: true),
-            ]),
-            const SizedBox(height: 4),
-            Text('Task offers for ${shift.zoneName} are now on. The first eligible staff member to accept gets the task.',
-                style: theme.bodySmall),
+            Text(shift.label, style: theme.titleLarge),
+            const SizedBox(height: 12),
+            FactLine(icon: Icons.schedule, text: timeRange(shift.start, shift.end), strong: true),
+            const SizedBox(height: 6),
+            FactLine(icon: Icons.place_outlined, text: [shift.zoneName, shift.placeDetail].where((s) => s.isNotEmpty).join(' · ')),
+            const SizedBox(height: 6),
+            FactLine(icon: Icons.login, text: 'Checked in at ${hm(shift.checkedInAt!)}'),
           ]),
         ),
         if (shift.teammates.isNotEmpty) ...[
