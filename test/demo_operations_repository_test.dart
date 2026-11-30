@@ -366,7 +366,7 @@ void main() {
     test('a shift inside the 24-hour window or already started cannot be swapped, and Other needs a note', () {
       withRepo(start, (async, repo) {
         // Tomorrow 06:00 is less than 24 hours away at 14:20 today.
-        expect(failure(async, repo.swapCandidates('shift-1', SwapType.cover)), isA<SwapNotAllowed>());
+        expect(failure(async, repo.swapCandidates('shift-1', SwapType.swap)), isA<SwapNotAllowed>());
         expect(failure(async, repo.requestShiftSwap(shiftId: 'shift-today', type: SwapType.cover, targetUserId: 'u-lan')),
             isA<SwapNotAllowed>());
         expect(
@@ -380,7 +380,6 @@ void main() {
     test('a COVER rejected by the Manager keeps the shift and records the reason', () {
       withRepo(start, (async, repo) {
         run(async, repo.requestShiftSwap(shiftId: 'shift-3', type: SwapType.cover, targetUserId: 'u-duc', reason: SwapReason.personal));
-        repo.advanceLatestSwap(approve: true);
         repo.advanceLatestSwap(approve: false);
         final swap = run(async, repo.watchSwapRequests().first).single;
         expect(swap.status, SwapStatus.rejected);
@@ -400,6 +399,20 @@ void main() {
         expect(request.managerNeedsToAssign, isTrue);
         expect(request.targetId, isNull);
         expect(request.canCancel, isTrue);
+      });
+    });
+
+    test('cover accepts an optional colleague suggestion within the final 24 hours', () {
+      withRepo(start, (async, repo) {
+        final candidates = run(async, repo.swapCandidates('shift-1', SwapType.cover));
+        final request = run(async, repo.requestManagerCover(
+          shiftId: 'shift-1', suggestedColleagueUserId: candidates.candidates.first.userId, reason: SwapReason.health,
+        ));
+        expect(request.status, SwapStatus.pendingManager);
+        expect(request.targetId, isNull);
+        expect(request.note, contains('Suggested colleague:'));
+        expect(request.expiresAt, candidates.deadline);
+        expect(request.canRespond, isFalse);
       });
     });
 

@@ -524,7 +524,11 @@ void main() {
       'requesterShiftAssignmentId': 'sa-1',
       'reasonCode': 'HEALTH',
       'note': 'Cannot find anyone',
+      'suggestedColleagueUserId': null,
     });
+
+    await repo.requestManagerCover(shiftId: 'sa-1', suggestedColleagueUserId: 'u-lan');
+    expect((api.calls.last.data as Map)['suggestedColleagueUserId'], 'u-lan');
   });
 
   test('a received request is mine to answer, and a failed first load shows as an error', () async {

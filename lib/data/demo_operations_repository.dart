@@ -121,10 +121,10 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
         );
     _shifts.value = [
       // Today's shift started at the top of this hour, so check-in is open in the demo.
-      shift('shift-today', hourStart, 8),
-      shift('shift-1', today.add(const Duration(days: 1, hours: 6)), 8),
-      shift('shift-3', today.add(const Duration(days: 3, hours: 14)), 8),
-      shift('shift-4', today.add(const Duration(days: 4, hours: 14)), 8),
+      shift('shift-today', hourStart, 4),
+      shift('shift-1', today.add(const Duration(days: 1, hours: 6)), 4),
+      shift('shift-3', today.add(const Duration(days: 3, hours: 14)), 4),
+      shift('shift-4', today.add(const Duration(days: 4, hours: 14)), 4),
     ];
     _tasks.value = [
       StaffTask(
@@ -289,9 +289,9 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
     return shift;
   }
 
-  void _checkOpenForSwap(Shift shift) {
+  void _checkOpenForSwap(Shift shift, {bool enforceDeadline = true}) {
     if (!shift.canRequestSwapAt(clock())) throw const SwapNotAllowed('This shift has already started and can no longer be changed.');
-    if (!clock().isBefore(_deadline(shift.start))) {
+    if (enforceDeadline && !clock().isBefore(_deadline(shift.start))) {
       throw const SwapNotAllowed('Swap requests close 24 hours before the shift. Talk to the Manager on duty.');
     }
   }
@@ -303,11 +303,11 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   Future<SwapCandidates> swapCandidates(String shiftId, SwapType type) async {
     await _wait(latency);
     final shift = _ownShift(shiftId);
-    _checkOpenForSwap(shift);
+    _checkOpenForSwap(shift, enforceDeadline: type == SwapType.swap);
     return SwapCandidates(
       shiftId: shiftId,
       type: type,
-      deadline: _deadline(shift.start),
+      deadline: type == SwapType.cover ? shift.start : _deadline(shift.start),
       hiddenCount: 1,
       candidates: [
         for (var i = 0; i < _colleagues.length; i++)
@@ -315,7 +315,7 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
             userId: _colleagues[i].$1,
             fullName: _colleagues[i].$2,
             shift: type == SwapType.swap ? _colleagueShift(shift, i) : null,
-            weeklyHoursAfter: 32.0 + 4 * i + (type == SwapType.cover ? 8 : 0),
+            weeklyHoursAfter: 32.0 + 4 * i + (type == SwapType.cover ? 4 : 0),
           ),
       ],
     );
@@ -386,6 +386,12 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
     SwapReason? reason,
     String note = '',
   }) async {
+    if (type == SwapType.cover) {
+      if (reason == SwapReason.other && note.trim().isEmpty) {
+        throw const SwapNotAllowed('Add a short note so the Manager understands the request.');
+      }
+      return requestManagerCover(shiftId: shiftId, suggestedColleagueUserId: targetUserId, reason: reason, note: note);
+    }
     await _wait(latency);
     final shift = _ownShift(shiftId);
     _checkOpenForSwap(shift);
@@ -422,11 +428,14 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   }
 
   @override
-  Future<ShiftSwapRequest> requestManagerCover({required String shiftId, SwapReason? reason, String note = ''}) async {
+  Future<ShiftSwapRequest> requestManagerCover({required String shiftId, String? suggestedColleagueUserId, SwapReason? reason, String note = ''}) async {
     await _wait(latency);
     final shift = _ownShift(shiftId);
-    _checkOpenForSwap(shift);
+    _checkOpenForSwap(shift, enforceDeadline: false);
     if (_hasOpenSwap(shiftId)) throw const SwapNotAllowed('This shift already has a pending swap request.');
+    final candidates = suggestedColleagueUserId == null ? null : await swapCandidates(shiftId, SwapType.cover);
+    final suggested = candidates?.candidates.where((c) => c.userId == suggestedColleagueUserId).firstOrNull;
+    if (suggestedColleagueUserId != null && suggested == null) throw const SwapNotAllowed('Choose an eligible colleague or leave the suggestion empty.');
     final request = ShiftSwapRequest(
       requestId: 'swap-${++_swapSequence}',
       type: SwapType.cover,
@@ -435,7 +444,7 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
       requesterName: staffName,
       requesterShift: _swapShiftOf(shift),
       reason: reason,
-      note: note.trim(),
+      note: suggested == null ? note.trim() : 'Suggested colleague: ${suggested.fullName}.\n${note.trim()}',
       submittedAt: clock(),
       expiresAt: shift.start,
       sentByMe: true,

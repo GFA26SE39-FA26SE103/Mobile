@@ -161,6 +161,7 @@ class _ChooseColleagueState extends ConsumerState<_ChooseColleague> {
   bool _details = false;
   SwapReason? _reason;
   bool _managerHelp = false;
+  String? _suggestedColleagueUserId;
   bool _sending = false;
   bool _rulesOpen = false;
   String? _error;
@@ -184,6 +185,7 @@ class _ChooseColleagueState extends ConsumerState<_ChooseColleague> {
       if (_managerHelp) {
         await ref.read(operationsRepositoryProvider).requestManagerCover(
               shiftId: widget.shift.shiftId,
+              suggestedColleagueUserId: _suggestedColleagueUserId,
               reason: _reason,
               note: _note.text,
             );
@@ -322,7 +324,7 @@ class _ChooseColleagueState extends ConsumerState<_ChooseColleague> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(
-                    'Free at both shift times, at or below the 48 h hard limit and not on leave. Up to 40 h is recommended.'
+                    'Same specialty, free at both shift times, at most 8 h per day and 48 h per week, and not on leave. Up to 40 h per week is recommended.'
                     '${data.hiddenCount > 0 ? ' ${data.hiddenCount} colleague${data.hiddenCount == 1 ? ' is' : 's are'} hidden.' : ''}'
                     ' The request must be decided by ${_when(data.deadline)}, or you keep this shift.',
                     style: theme.bodySmall,
@@ -372,7 +374,11 @@ class _ChooseColleagueState extends ConsumerState<_ChooseColleague> {
             Text('Takes your shift · ${_workload(picked.weeklyHoursAfter, picked.recommended)}', style: theme.bodySmall),
           ]),
         ),
-      const _Label('Why do you need a swap?'),
+      if (_managerHelp) ...[
+        const _Label('Have you asked a colleague to cover? (optional)'),
+        _coverSuggestion(),
+      ],
+      _Label(_managerHelp ? 'Why do you need cover?' : 'Why do you need a swap?'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final r in SwapReason.values)
           ChoiceChip(label: Text(r.label), selected: _reason == r, onSelected: (_) => setState(() => _reason = r)),
@@ -410,15 +416,41 @@ class _ChooseColleagueState extends ConsumerState<_ChooseColleague> {
     ];
   }
 
-  /// Swap shifts and Regular cover pick a colleague first; Ask Manager for cover opens its form directly.
+  Widget _coverSuggestion() {
+    final candidates = ref.watch(swapCandidatesProvider((widget.shift.shiftId, SwapType.cover)));
+    return candidates.when(
+      loading: () => const Text('Loading eligible colleagues. You can submit without a suggestion.'),
+      error: (_, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Could not load colleagues. You can still ask the Manager to find cover.'),
+        TextButton(onPressed: () {
+          setState(() => _suggestedColleagueUserId = null);
+          ref.invalidate(swapCandidatesProvider((widget.shift.shiftId, SwapType.cover)));
+        }, child: const Text('Clear suggestion and retry')),
+      ]),
+      data: (data) => DropdownButtonFormField<String>(
+        key: ValueKey(_suggestedColleagueUserId),
+        initialValue: data.candidates.any((c) => c.userId == _suggestedColleagueUserId) ? _suggestedColleagueUserId : '',
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Suggested colleague'),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Let the Manager choose')),
+          for (final colleague in data.candidates)
+            DropdownMenuItem(value: colleague.userId, child: Text(colleague.fullName)),
+        ],
+        onChanged: _sending ? null : (value) => setState(() => _suggestedColleagueUserId = value == '' ? null : value),
+      ),
+    );
+  }
+
+  /// SWAP uses peer acceptance. COVER always goes directly to the Manager.
   Widget _typeTabs() => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final t in SwapType.values)
           ChoiceChip(
-            label: Text(t == SwapType.swap ? 'Swap shifts' : 'Regular cover'),
-            selected: !_managerHelp && _type == t,
+            label: const Text('Swap shifts'),
+            selected: !_managerHelp,
             onSelected: (_) => setState(() {
-              _type = t;
+              _type = SwapType.swap;
               _picked = null;
+              _suggestedColleagueUserId = null;
               _managerHelp = false;
               _details = false;
               _error = null;

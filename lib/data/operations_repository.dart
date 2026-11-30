@@ -15,8 +15,8 @@ abstract class OperationsRepository {
   /// Colleagues who pass every swap rule for one of my future shifts.
   Future<SwapCandidates> swapCandidates(String shiftId, SwapType type);
 
-  /// Asks a colleague to swap ([targetShiftId] required) or cover my shift. The colleague
-  /// answers first, then a Manager decides. Refusals throw [SwapNotAllowed].
+  /// SWAP requires [targetShiftId], colleague acceptance and Manager approval.
+  /// Legacy COVER callers suggest [targetUserId] to the Manager without peer acceptance.
   Future<ShiftSwapRequest> requestShiftSwap({
     required String shiftId,
     required SwapType type,
@@ -26,10 +26,11 @@ abstract class OperationsRepository {
     String note = '',
   });
 
-  /// Escalates a COVER request to the Manager when Staff cannot find a colleague.
-  /// The Manager selects an eligible replacement; no colleague acceptance is required.
+  /// Sends COVER directly to the Manager, with an optional colleague suggestion.
+  /// The Manager selects the final replacement; no colleague acceptance is required.
   Future<ShiftSwapRequest> requestManagerCover({
     required String shiftId,
+    String? suggestedColleagueUserId,
     SwapReason? reason,
     String note = '',
   });

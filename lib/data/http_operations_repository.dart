@@ -492,9 +492,10 @@ class HttpOperationsRepository implements OperationsRepository {
           }))));
 
   @override
-  Future<ShiftSwapRequest> requestManagerCover({required String shiftId, SwapReason? reason, String note = ''}) =>
+  Future<ShiftSwapRequest> requestManagerCover({required String shiftId, String? suggestedColleagueUserId, SwapReason? reason, String note = ''}) =>
       _swapCall(() async => _keep(_swapOf(await _post('/api/me/swap-requests/manager-help', {
             'requesterShiftAssignmentId': shiftId,
+            'suggestedColleagueUserId': suggestedColleagueUserId,
             'reasonCode': reason?.code,
             'note': note.trim().isEmpty ? null : note.trim(),
           }))));

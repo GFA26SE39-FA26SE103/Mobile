@@ -362,6 +362,36 @@ void main() {
     expect(text('ROUTINE REQUEST'), findsOneWidget);
   });
 
+  for (final suggest in [false, true]) {
+    appTest('Manager cover submits directly with optional suggestion: $suggest', (tester, app) async {
+      await goTab(tester, 'Shifts');
+      await tapVisible(tester, find.byKey(const ValueKey('shift-day')).last);
+      await settle(tester);
+      await tapVisible(tester, find.textContaining('Evening ·').last);
+      await settle(tester);
+      await tapVisible(tester, text('Swap shift'));
+      await settle(tester);
+      expect(text('Regular cover'), findsNothing);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Ask Manager for cover'));
+      await settle(tester);
+      expect(text('Have you asked a colleague to cover? (optional)'), findsOneWidget);
+      if (suggest) {
+        await tapVisible(tester, find.byType(DropdownButtonFormField<String>));
+        await settle(tester);
+        await tester.tap(text('Hoàng Lan').last);
+        await settle(tester);
+      }
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, SwapReason.health.label));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Send request'));
+      await settle(tester);
+      final request = (await app.repo.watchSwapRequests().first).single;
+      expect(request.status, SwapStatus.pendingManager);
+      expect(request.targetId, isNull);
+      expect(request.canRespond, isFalse);
+      if (suggest) expect(request.note, contains('Suggested colleague: Hoàng Lan'));
+    });
+  }
+
   appTest('shift swap: pick a colleague, they accept, then the Manager approves', (tester, app) async {
     await goTab(tester, 'Shifts');
     // The last day with a shift is days away, well before the 24-hour cut-off.
