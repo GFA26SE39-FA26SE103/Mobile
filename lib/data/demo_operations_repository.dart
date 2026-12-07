@@ -289,10 +289,9 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
     return shift;
   }
 
-  void _checkOpenForSwap(Shift shift, {bool enforceDeadline = true}) {
-    if (!shift.canRequestSwapAt(clock())) throw const SwapNotAllowed('This shift has already started and can no longer be changed.');
-    if (enforceDeadline && !clock().isBefore(_deadline(shift.start))) {
-      throw const SwapNotAllowed('Swap requests close 24 hours before the shift. Talk to the Manager on duty.');
+  void _checkOpenForSwap(Shift shift) {
+    if (!shift.canRequestSwapAt(clock())) {
+      throw const SwapNotAllowed('SWAP and COVER requests close 24 hours before the shift.');
     }
   }
 
@@ -303,11 +302,11 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   Future<SwapCandidates> swapCandidates(String shiftId, SwapType type) async {
     await _wait(latency);
     final shift = _ownShift(shiftId);
-    _checkOpenForSwap(shift, enforceDeadline: type == SwapType.swap);
+    _checkOpenForSwap(shift);
     return SwapCandidates(
       shiftId: shiftId,
       type: type,
-      deadline: type == SwapType.cover ? shift.start : _deadline(shift.start),
+      deadline: _deadline(shift.start),
       hiddenCount: 1,
       candidates: [
         for (var i = 0; i < _colleagues.length; i++)
@@ -431,7 +430,7 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   Future<ShiftSwapRequest> requestManagerCover({required String shiftId, String? suggestedColleagueUserId, SwapReason? reason, String note = ''}) async {
     await _wait(latency);
     final shift = _ownShift(shiftId);
-    _checkOpenForSwap(shift, enforceDeadline: false);
+    _checkOpenForSwap(shift);
     if (_hasOpenSwap(shiftId)) throw const SwapNotAllowed('This shift already has a pending swap request.');
     final candidates = suggestedColleagueUserId == null ? null : await swapCandidates(shiftId, SwapType.cover);
     final suggested = candidates?.candidates.where((c) => c.userId == suggestedColleagueUserId).firstOrNull;
@@ -446,7 +445,7 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
       reason: reason,
       note: suggested == null ? note.trim() : 'Suggested colleague: ${suggested.fullName}.\n${note.trim()}',
       submittedAt: clock(),
-      expiresAt: shift.start,
+      expiresAt: _deadline(shift.start),
       sentByMe: true,
       canCancel: true,
     );

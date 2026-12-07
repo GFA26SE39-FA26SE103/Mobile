@@ -391,7 +391,9 @@ class ShiftDetailScreen extends ConsumerWidget {
             onPressed: () => context.go('/shifts/$shiftId/swap'),
             icon: const Icon(Icons.swap_horiz),
             label: const Text('Swap shift'),
-          ),
+          )
+        else if (now.isBefore(shift.start))
+          const FactLine(icon: Icons.lock_clock, text: 'Shift changes are closed. SWAP and COVER must be completed 24 hours before the shift.'),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: () => context.go('/shifts'), child: const Text('Back to my shifts')),
       ]),

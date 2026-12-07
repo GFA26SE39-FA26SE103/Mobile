@@ -141,6 +141,17 @@ class SwapRequestScreen extends ConsumerWidget {
         body: SwapProgressView(request: swap),
       );
     }
+    if (!shift.canRequestSwapAt(ref.watch(clockProvider)())) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Shift changes')),
+        body: EmptyState(
+          icon: Icons.lock_clock,
+          title: 'Shift changes are closed',
+          body: 'SWAP and COVER must be completed 24 hours before the shift.',
+          action: OutlinedButton(onPressed: () => context.go('/shifts'), child: const Text('Back to my shifts')),
+        ),
+      );
+    }
     return _ChooseColleague(shift: shift, lastRequest: swap);
   }
 }

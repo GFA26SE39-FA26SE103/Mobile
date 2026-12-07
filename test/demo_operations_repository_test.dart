@@ -402,11 +402,11 @@ void main() {
       });
     });
 
-    test('cover accepts an optional colleague suggestion within the final 24 hours', () {
+    test('cover accepts an optional colleague suggestion before the 24-hour deadline', () {
       withRepo(start, (async, repo) {
-        final candidates = run(async, repo.swapCandidates('shift-1', SwapType.cover));
+        final candidates = run(async, repo.swapCandidates('shift-3', SwapType.cover));
         final request = run(async, repo.requestManagerCover(
-          shiftId: 'shift-1', suggestedColleagueUserId: candidates.candidates.first.userId, reason: SwapReason.health,
+          shiftId: 'shift-3', suggestedColleagueUserId: candidates.candidates.first.userId, reason: SwapReason.health,
         ));
         expect(request.status, SwapStatus.pendingManager);
         expect(request.targetId, isNull);

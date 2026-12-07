@@ -68,8 +68,9 @@ class Shift {
   bool isActiveAt(DateTime now) => !now.isBefore(start) && now.isBefore(end);
   bool isTodayAt(DateTime now) => start.year == now.year && start.month == now.month && start.day == now.day;
 
-  /// BR-34: a shift cannot be changed after it has started.
-  bool canRequestSwapAt(DateTime now) => now.isBefore(start);
+  /// Both SWAP and COVER close 24 hours before the affected shift.
+  DateTime get changeDeadline => start.subtract(const Duration(hours: 24));
+  bool canRequestSwapAt(DateTime now) => !isCheckedIn && now.isBefore(changeDeadline);
 
   Shift copyWith({DateTime? checkedInAt}) => Shift(
         shiftId: shiftId,

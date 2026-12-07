@@ -12,6 +12,14 @@ Shift shift(String id, DateTime start, DateTime end, {DateTime? checkedInAt}) =>
     );
 
 void main() {
+  test('SWAP and COVER close at 24 hours while check-in keeps its 15-minute window', () {
+    final upcoming = shift('future', DateTime.utc(2026, 12, 10, 3), DateTime.utc(2026, 12, 10, 7));
+    expect(upcoming.canRequestSwapAt(upcoming.changeDeadline.subtract(const Duration(seconds: 1))), isTrue);
+    expect(upcoming.canRequestSwapAt(upcoming.changeDeadline), isFalse);
+    expect(upcoming.canRequestSwapAt(upcoming.start.subtract(const Duration(minutes: 15))), isFalse);
+    expect(upcoming.checkInOpensAt, upcoming.start.subtract(const Duration(minutes: 15)));
+    expect(primaryShiftForToday([upcoming], upcoming.checkInOpensAt), upcoming);
+  });
   test('the previous night shift remains available for check-in after midnight', () {
     final overnight = shift('night', DateTime(2026, 11, 24, 23, 49), DateTime(2026, 11, 25, 7, 49));
     final morning = shift('morning', DateTime(2026, 11, 25, 8), DateTime(2026, 11, 25, 16));
