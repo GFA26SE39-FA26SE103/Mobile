@@ -198,6 +198,44 @@ Map<String, Object?> swapJson({String status = 'PENDING_PEER', String viewerRole
 }
 
 void main() {
+  for (final code in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'WARNING', 'INFO']) {
+    test('preserves $code on tasks, offers and notifications', () async {
+      final (:repo, :api) = build();
+      api.on('GET /api/me/tasks', (_) => [taskJson()..['priority'] = code]);
+      api.on('GET /api/me/task-offers', (_) => [offerJson()..['priority'] = code]);
+      api.on('GET /api/me/notifications', (_) => [
+        {
+          'notificationId': 'n-priority', 'type': 'TASK_ASSIGNED',
+          'title': 'Task assigned', 'message': 'Check the area',
+          'severity': code, 'createdAt': utc(now),
+        },
+      ]);
+
+      await repo.refresh();
+
+      expect((await repo.watchTasks().first).single.priority.label, code);
+      expect((await repo.watchOpenOffers().first).single.priority.label, code);
+      expect((await repo.watchNotifications().first).single.severity!.label, code);
+    });
+  }
+
+  test('HIGH to CRITICAL is a distinct offer update in the same attempt', () async {
+    final (:repo, :api) = build();
+    var priority = 'HIGH';
+    api.on('GET /api/me/task-offers', (_) => [offerJson()..['priority'] = priority]);
+    final delivered = <TaskOffer>[];
+    final sub = repo.incomingOffers().listen(delivered.add);
+    addTearDown(sub.cancel);
+
+    await repo.refresh();
+    await Future<void>.delayed(Duration.zero);
+    priority = 'CRITICAL';
+    await repo.refresh();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(delivered.map((offer) => offer.priority.label), ['HIGH', 'CRITICAL']);
+  });
+
   test('real report draft uses catalog, requires staff selections, and submits to backend', () async {
     final (:repo, :api) = build();
     api.on('GET /api/staff-reports/incident-types', (_) => [

@@ -188,7 +188,7 @@ class _TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final urgent = task.isActive && (task.priority == Severity.critical || task.isOverdueAt(now));
+    final urgent = task.isActive && (task.priority.isUrgent || task.isOverdueAt(now));
     final chips = [?_scheduleChip(context, task, now), ..._eventChips(context, task)];
     return AppCard(
       onTap: onTap,
@@ -261,11 +261,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
             : const EmptyState(icon: Icons.search_off, title: 'Task not found', body: 'It may have been reassigned by the Operator.'),
       );
     }
-    final priority = switch (task.priority) {
-      Severity.critical => ('High', c.danger),
-      Severity.warning => ('Medium', c.warning),
-      Severity.info => ('Low', c.info),
-    };
+    final priority = (task.priority.label, severityColors(context, task.priority).fg);
     final chips = [?_scheduleChip(context, task, now), ..._eventChips(context, task)];
     final evidence = ref.watch(taskEvidenceProvider(task.taskId)).valueOrNull;
     final reportPhotos = evidence?.reportPhotoUrls ?? const <String>[];
@@ -275,14 +271,14 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
         if (reportPhotos.isNotEmpty)
           Align(
             alignment: Alignment.centerLeft,
-            child: SeverityChip(task.priority, solid: task.priority == Severity.critical),
+            child: SeverityChip(task.priority, solid: task.priority.isUrgent),
           )
         else Container(
           height: 150,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: c.placeholder, borderRadius: BorderRadius.circular(14)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SeverityChip(task.priority, solid: task.priority == Severity.critical),
+            SeverityChip(task.priority, solid: task.priority.isUrgent),
             const Spacer(),
             Row(children: [
               Icon(task.cameraCode != null ? Icons.videocam_outlined : Icons.photo_outlined, size: 16, color: c.textMuted),

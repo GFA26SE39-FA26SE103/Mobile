@@ -7,7 +7,7 @@ import 'push_notifications.dart';
 
 /// Android notification channels, so staff can tune each kind in system settings.
 enum NotifyChannel {
-  /// New or re-offered tasks and priority raised to CRITICAL: heads-up, sound, strong vibration.
+  /// New or re-offered tasks and raised urgent priorities: heads-up, sound, strong vibration.
   taskOffers(
     'task_offers',
     'Task offers',
@@ -239,15 +239,15 @@ class NotificationRelay {
     );
   }
 
-  /// A new offer, a re-offer (next attempt) or an offer raised to CRITICAL.
+  /// A new offer, a re-offer (next attempt) or a raised urgent priority.
   void onOffer(TaskOffer offer) {
     if (!offer.isOpen) return;
     _shownOffers.add(offer.offerId);
     if (foreground) return;
     final zone = offer.zoneName.split(' · ').first;
     final title =
-        offer.raisedFrom != null && offer.priority == Severity.critical
-        ? 'Now CRITICAL · $zone'
+        offer.raisedFrom != null && offer.priority.isUrgent
+        ? 'Now ${offer.priority.label} · $zone'
         : offer.attempt > 1
         ? 'Still waiting · ${offer.roundLabel}'
         : 'New task · $zone';

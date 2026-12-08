@@ -86,6 +86,12 @@ void main() {
     expect(fake.shown, isEmpty);
   });
 
+  test('a raised HIGH offer notification does not claim CRITICAL', () {
+    relay.onOffer(offer(priority: Severity.high, raisedFrom: Severity.medium));
+    expect(fake.shown.single.title, 'Now HIGH · Zone B');
+    expect(fake.shown.single.channel, NotifyChannel.taskOffers);
+  });
+
   test('an offer alerts urgently, again on each re-offer and on CRITICAL, and leaves the shade once closed', () {
     relay.onOffer(offer());
     relay.onOffer(offer(attempt: 2));

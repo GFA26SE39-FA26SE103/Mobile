@@ -2,15 +2,21 @@
 // Measurement → OperationalEvent → ResponsePolicy → Task offer / qualified Incident,
 // plus the separate confirmed StaffReport path.
 
-/// Alert level shown to Staff: OperationalEvent/Task priority and Notification.Severity.
-/// V7 has no Incident severity; this is not one.
+/// Display codes from Task priority or Notification.Severity.
+/// Event alert levels are WARNING/CRITICAL; SLA priorities are LOW/MEDIUM/HIGH/CRITICAL.
+/// Keep their labels distinct even when they share colours. This is not Incident severity.
 enum Severity {
   critical('CRITICAL'),
+  high('HIGH'),
   warning('WARNING'),
+  medium('MEDIUM'),
+  low('LOW'),
   info('INFO');
 
   const Severity(this.label);
   final String label;
+
+  bool get isUrgent => this == critical || this == high;
 }
 
 /// Exactly one origin per Task (ERD v4 `Task.origin_type`).

@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../data/models.dart';
 
-/// Severity colours match the web console: critical red, warning amber, info blue.
+/// Alert levels and SLA priorities share colour tones, while retaining their labels.
 ({Color fg, Color bg}) severityColors(BuildContext context, Severity s) {
   final c = context.colors;
   return switch (s) {
-    Severity.critical => (fg: c.danger, bg: c.dangerTint),
-    Severity.warning => (fg: c.warning, bg: c.warningTint),
-    Severity.info => (fg: c.info, bg: c.infoTint),
+    Severity.critical || Severity.high => (fg: c.danger, bg: c.dangerTint),
+    Severity.warning || Severity.medium => (fg: c.warning, bg: c.warningTint),
+    Severity.info || Severity.low => (fg: c.info, bg: c.infoTint),
   };
 }
 

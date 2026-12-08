@@ -214,8 +214,11 @@ class HttpOperationsRepository implements OperationsRepository {
   static DateTime? _timeOrNull(Object? value) => value == null ? null : _time(value);
 
   static Severity _severity(Object? value) => switch ('$value'.toUpperCase()) {
-        'CRITICAL' || 'HIGH' => Severity.critical,
-        'WARNING' || 'MEDIUM' => Severity.warning,
+        'CRITICAL' => Severity.critical,
+        'HIGH' => Severity.high,
+        'WARNING' => Severity.warning,
+        'MEDIUM' => Severity.medium,
+        'LOW' => Severity.low,
         _ => Severity.info,
       };
 

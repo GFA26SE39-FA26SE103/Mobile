@@ -190,7 +190,7 @@ class _TaskOfferSheetState extends ConsumerState<TaskOfferSheet> {
         Text(offer.title, style: theme.titleLarge?.copyWith(fontSize: 22)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SeverityChip(offer.priority, suffix: offer.origin.label, solid: offer.priority == Severity.critical),
+          SeverityChip(offer.priority, suffix: offer.origin.label, solid: offer.priority.isUrgent),
           if (offer.raisedFrom != null) Pill(label: 'Raised from ${offer.raisedFrom!.label}', fg: c.danger, bg: c.dangerTint, dot: true),
           Text(offer.sourceCode, style: theme.bodySmall),
         ]),
