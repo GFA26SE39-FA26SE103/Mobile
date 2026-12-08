@@ -2,9 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-/// Dictation for staff reports. Speech is turned into text on the device and only the
-/// text is kept; how voice recordings would be stored and retained is still an open
-/// decision (PROJECT_CONTEXT 1.0, open refinements).
+/// Dictation for staff reports using the device's speech recognition service.
+/// Only recognized text is kept; the app does not record or upload audio files.
 abstract class VoiceInput {
   /// Starts listening; [onText] receives the words heard so far. Returns false when
   /// speech recognition is unavailable or the microphone permission was refused.

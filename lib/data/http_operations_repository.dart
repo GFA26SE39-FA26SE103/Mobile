@@ -695,10 +695,10 @@ class HttpOperationsRepository implements OperationsRepository {
   // ------------------------------------------------------------------- reports
 
   @override
-  Future<ReportDraft> extractReport(String note, List<String> photoPaths, {bool fromVoice = false, String? voicePath}) =>
-      _extractLiveReport(note, photoPaths, fromVoice: fromVoice, voicePath: voicePath);
+  Future<ReportDraft> extractReport(String note, List<String> photoPaths, {bool fromVoice = false}) =>
+      _extractLiveReport(note, photoPaths, fromVoice: fromVoice);
 
-  Future<ReportDraft> _extractLiveReport(String note, List<String> photoPaths, {bool fromVoice = false, String? voicePath}) async {
+  Future<ReportDraft> _extractLiveReport(String note, List<String> photoPaths, {bool fromVoice = false}) async {
     final typesData = await _get('/api/staff-reports/incident-types') as List;
     final tasksData = await _get('/api/staff-reports/task-types') as List;
     final zonesData = await _get('/api/staff-reports/zones') as List;
@@ -714,10 +714,6 @@ class HttpOperationsRepository implements OperationsRepository {
       for (final path in photoPaths) {
         form.files.add(MapEntry('photos', await MultipartFile.fromFile(path,
             contentType: DioMediaType('image', path.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'))));
-      }
-      if (voicePath != null) {
-        form.files.add(MapEntry('voice', await MultipartFile.fromFile(voicePath,
-            contentType: DioMediaType('audio', 'mp4'))));
       }
       ai = ((await _call(() => _dio.post<Object?>('/api/staff-reports/draft', data: form))) as Map).cast<String, dynamic>();
     } on _Failure catch (failure) {
@@ -739,20 +735,19 @@ class HttpOperationsRepository implements OperationsRepository {
     final random = Random.secure();
     String hex(int size) => List.generate(size, (_) => random.nextInt(16).toRadixString(16)).join();
     final id = '${hex(8)}-${hex(4)}-4${hex(3)}-${(8 + random.nextInt(4)).toRadixString(16)}${hex(3)}-${hex(12)}';
-    final transcript = ai?['transcript'] as String?;
-    final combinedNote = [note.trim(), if (transcript != null) transcript.trim()].where((s) => s.isNotEmpty).join('\n');
+    final reportNote = note.trim();
     return ReportDraft(
-      note: combinedNote, photoPaths: photoPaths, kind: kind, type: (selected ?? routine)?.name ?? '',
+      note: reportNote, photoPaths: photoPaths, kind: kind, type: (selected ?? routine)?.name ?? '',
       location: (ai?['locationDescription'] as String?) ?? '',
       title: (ai?['title'] as String?) ?? '', suggestedAction: '', fromVoice: fromVoice,
-      description: (ai?['description'] as String?) ?? combinedNote,
+      description: (ai?['description'] as String?) ?? reportNote,
       aiFields: ai == null ? {} : {if (selected != null) ReportField.type, if (category != null) ReportField.kind,
         if ((ai['title'] as String? ?? '').isNotEmpty) ReportField.title,
         if ((ai['locationDescription'] as String? ?? '').isNotEmpty) ReportField.location},
       live: true, typeCode: (selected ?? routine)?.code, incidentTypes: types, taskTypes: tasks, zones: zones, reportId: id,
       taskTypeCodes: taskCodes, zoneId: suggestedZone?.id,
       confidenceLevel: ai?['confidenceLevel'] as String?, evidence: ai?['evidence'] as String?,
-      voicePath: voicePath, aiIssue: aiIssue,
+      aiIssue: aiIssue,
     );
   }
 
@@ -786,10 +781,6 @@ class HttpOperationsRepository implements OperationsRepository {
       form.files.add(MapEntry('photos', await MultipartFile.fromFile(path,
           contentType: DioMediaType('image', path.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'))));
     }
-    if (draft.voicePath != null) {
-      form.files.add(MapEntry('voice', await MultipartFile.fromFile(draft.voicePath!,
-          contentType: DioMediaType('audio', 'mp4'))));
-    }
     final data = (await _call(() => _dio.post<Object?>('/api/staff-reports', data: form))) as Map;
     final incidentId = data['incidentId'] as String?;
     final receipt = ReportReceipt(
@@ -820,7 +811,6 @@ String reportAiIssue(ApiException error) {
   final reason = switch (code) {
     'REPORT_AI_NOT_CONFIGURED' => 'Report AI is not set up on the server (OpenAI key or model missing). Ask the admin to configure StaffReportAi.',
     'REPORT_AI_UNAVAILABLE' => 'The AI service failed or took too long to answer. Try again, or fill the report yourself.',
-    'REPORT_TRANSCRIPTION_NOT_CONFIGURED' => 'Voice analysis is not set up on the server. Type the note instead of a voice note.',
     _ when error.isNetwork => 'Cannot reach the server.',
     _ when error.status == 401 || error.status == 403 => 'This account cannot use report AI. Sign in again with a Staff account.',
     _ => error.message,

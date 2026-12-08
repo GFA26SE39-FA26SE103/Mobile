@@ -499,7 +499,6 @@ class ReportDraft {
     this.description = '',
     this.confidenceLevel,
     this.evidence,
-    this.voicePath,
     this.aiIssue,
   });
 
@@ -526,7 +525,6 @@ class ReportDraft {
   /// Model self-assessment, not a calibrated probability or approval.
   final String? confidenceLevel;
   final String? evidence;
-  final String? voicePath;
 
   /// Why the AI suggestion is missing (server error code and message); null when the AI answered.
   final String? aiIssue;
@@ -570,7 +568,6 @@ class ReportDraft {
       description: description,
       confidenceLevel: confidenceLevel,
       evidence: evidence,
-      voicePath: voicePath,
       aiIssue: aiIssue,
     );
   }
@@ -587,7 +584,6 @@ class ReportDraft {
     description: description ?? this.description,
     confidenceLevel: confidenceLevel,
     evidence: evidence,
-    voicePath: voicePath,
     aiIssue: aiIssue,
   );
 
