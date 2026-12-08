@@ -242,6 +242,7 @@ class HttpOperationsRepository implements OperationsRepository {
         zoneName: _zones(json['zones']),
         zoneIds: [for (final z in (json['zones'] as List?) ?? const []) (z as Map)['zoneId'] as String],
         checkedInAt: _timeOrNull(json['checkInAt']),
+        checkedOutAt: _timeOrNull(json['checkOutAt']),
         checkInOpensAt: _timeOrNull(json['checkInOpensAt']),
       );
 
@@ -445,6 +446,23 @@ class HttpOperationsRepository implements OperationsRepository {
       if (f.code == 'CHECK_IN_TOO_EARLY') {
         final shift = _shifts.value?.where((s) => s.shiftId == shiftId).firstOrNull;
         throw CheckInTooEarly(shift?.checkInOpensAt ?? clock());
+      }
+      throw OperationFailed(f.message);
+    }
+  }
+
+  @override
+  Future<Shift> checkOut(String shiftId) async {
+    try {
+      final shift = _shiftOf(await _post('/api/me/shifts/$shiftId/check-out') as Map);
+      final current = _shifts.value;
+      if (current != null) _shifts.value = [for (final s in current) s.shiftId == shiftId ? shift : s];
+      unawaited(_eligibility.refresh());
+      return shift;
+    } on _Failure catch (f) {
+      if (f.code == 'CHECK_OUT_TOO_EARLY') {
+        final shift = _shifts.value?.where((s) => s.shiftId == shiftId).firstOrNull;
+        throw CheckOutTooEarly(shift?.end ?? clock());
       }
       throw OperationFailed(f.message);
     }

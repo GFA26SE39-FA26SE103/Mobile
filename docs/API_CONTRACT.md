@@ -28,6 +28,7 @@ not a routing gate. No Operator pre-dispatch review.
 | --- | --- |
 | My shifts | `GET /api/me/shifts?from=YYYY-MM-DD&to=YYYY-MM-DD` → `ShiftView[]` |
 | Check in | `POST /api/me/shifts/{shiftAssignmentId}/check-in`, no body → `ShiftView` |
+| Check out | `POST /api/me/shifts/{shiftAssignmentId}/check-out`, no body → `ShiftView` with `checkOutAt`. Opens when the shift ends (422 `CHECK_OUT_TOO_EARLY` before that, 409 `NOT_CHECKED_IN`); repeating returns the saved time |
 | Eligibility | `GET /api/me/eligibility` → `{ checkedIn, shiftAssignmentId, shiftEndsAt, activeTasks, maxActiveTasks, zones[] }` |
 | Open offers | `GET /api/me/task-offers` |
 | Offers incl. last 24 h outcomes | `GET /api/me/task-offers?status=ALL` (the app uses this) |

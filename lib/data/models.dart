@@ -43,6 +43,7 @@ class Shift {
     this.storeName = '',
     this.teammates = const [],
     this.checkedInAt,
+    this.checkedOutAt,
     // Dart private named parameter: callers pass `checkInOpensAt:`.
     this._checkInOpensAt,
   });
@@ -61,6 +62,9 @@ class Shift {
   final String storeName;
   final List<String> teammates;
   final DateTime? checkedInAt;
+
+  /// When the Staff member checked out; check-out opens when the shift ends.
+  final DateTime? checkedOutAt;
   final DateTime? _checkInOpensAt;
 
   /// BR: check-in opens 15 minutes before the shift starts.
@@ -71,6 +75,10 @@ class Shift {
   String get placeDetail => [floorName, zoneDetail].where((s) => s.isNotEmpty).join(' · ');
 
   bool get isCheckedIn => checkedInAt != null;
+  bool get isCheckedOut => checkedOutAt != null;
+
+  /// Checked in, not yet checked out, and the shift has ended.
+  bool canCheckOutAt(DateTime now) => isCheckedIn && !isCheckedOut && !now.isBefore(end);
   bool isActiveAt(DateTime now) => !now.isBefore(start) && now.isBefore(end);
   bool isTodayAt(DateTime now) => start.year == now.year && start.month == now.month && start.day == now.day;
 
@@ -78,7 +86,7 @@ class Shift {
   DateTime get changeDeadline => start.subtract(const Duration(hours: 24));
   bool canRequestSwapAt(DateTime now) => !isCheckedIn && now.isBefore(changeDeadline);
 
-  Shift copyWith({DateTime? checkedInAt}) => Shift(
+  Shift copyWith({DateTime? checkedInAt, DateTime? checkedOutAt}) => Shift(
         shiftId: shiftId,
         start: start,
         end: end,
@@ -90,6 +98,7 @@ class Shift {
         storeName: storeName,
         teammates: teammates,
         checkedInAt: checkedInAt ?? this.checkedInAt,
+        checkedOutAt: checkedOutAt ?? this.checkedOutAt,
         checkInOpensAt: _checkInOpensAt,
       );
 }
@@ -888,6 +897,11 @@ class TaskEvidenceState {
 
 class CheckInTooEarly implements Exception {
   const CheckInTooEarly(this.opensAt);
+  final DateTime opensAt;
+}
+
+class CheckOutTooEarly implements Exception {
+  const CheckOutTooEarly(this.opensAt);
   final DateTime opensAt;
 }
 

@@ -50,6 +50,23 @@ TaskOffer openOffer(FakeAsync async, DemoOperationsRepository repo) => run(async
 void main() {
   final start = DateTime(2026, 10, 11, 14, 20);
 
+  test('check-out opens when the shift ends and keeps the first saved time', () {
+    withRepo(start, (async, repo) {
+      expect(failure(async, repo.checkOut('shift-today')), isA<StateError>());
+      checkInToday(async, repo);
+      final end = DateTime(2026, 10, 11, 18);
+
+      async.elapse(end.difference(start) - const Duration(minutes: 1));
+      expect((failure(async, repo.checkOut('shift-today')) as CheckOutTooEarly).opensAt, end);
+
+      async.elapse(const Duration(minutes: 1));
+      expect(run(async, repo.checkOut('shift-today')).checkedOutAt, end);
+      async.elapse(const Duration(minutes: 30));
+      expect(run(async, repo.checkOut('shift-today')).checkedOutAt, end);
+      expect(run(async, repo.watchShifts().first).firstWhere((s) => s.shiftId == 'shift-today').isCheckedOut, isTrue);
+    });
+  });
+
   group('task offers', () {
     test('only reach staff who are checked in', () {
       withRepo(start, (async, repo) {

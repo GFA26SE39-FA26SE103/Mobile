@@ -254,6 +254,20 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   }
 
   @override
+  Future<Shift> checkOut(String shiftId) async {
+    await _wait(latency);
+    final shift = _shifts.value.firstWhere((s) => s.shiftId == shiftId);
+    final now = clock();
+    if (shift.isCheckedOut) return shift;
+    if (!shift.isCheckedIn) throw StateError('Check in to this shift before checking out.');
+    if (now.isBefore(shift.end)) throw CheckOutTooEarly(shift.end);
+    final checkedOut = shift.copyWith(checkedOutAt: now);
+    _shifts.value = [for (final s in _shifts.value) s.shiftId == shiftId ? checkedOut : s];
+    _refreshEligibility();
+    return checkedOut;
+  }
+
+  @override
   Stream<List<ShiftSwapRequest>> watchSwapRequests() => _swaps.stream;
 
   @override

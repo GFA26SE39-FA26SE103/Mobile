@@ -46,7 +46,7 @@ class Problem {
 final now = DateTime(2026, 10, 20, 10);
 String utc(DateTime local) => local.toUtc().toIso8601String();
 
-Map<String, Object?> shiftJson({String id = 'sa-1', DateTime? start, DateTime? checkInAt}) {
+Map<String, Object?> shiftJson({String id = 'sa-1', DateTime? start, DateTime? checkInAt, DateTime? checkOutAt}) {
   final s = start ?? now.add(const Duration(days: 3));
   return {
     'shiftAssignmentId': id,
@@ -57,7 +57,7 @@ Map<String, Object?> shiftJson({String id = 'sa-1', DateTime? start, DateTime? c
     'endsAt': utc(s.add(const Duration(hours: 8))),
     'checkInOpensAt': utc(s.subtract(const Duration(minutes: 15))),
     'checkInAt': checkInAt == null ? null : utc(checkInAt),
-    'checkOutAt': null,
+    'checkOutAt': checkOutAt == null ? null : utc(checkOutAt),
     'status': 'SCHEDULED',
     'zones': [
       {'zoneId': 'z-b', 'zoneName': 'Zone B'},
@@ -492,6 +492,19 @@ void main() {
     api.on('POST /api/me/shifts/sa-1/check-in', (_) => shiftJson(checkInAt: now));
     await repo.checkIn('sa-1');
     expect((await repo.watchShifts().first).single.checkedInAt, now);
+  });
+
+  test('check-out before the shift ends carries the end time; a check-out saves the time', () async {
+    final (:repo, :api) = build();
+    await repo.refresh();
+    api.on('POST /api/me/shifts/sa-1/check-out', (_) => const Problem(422, 'CHECK_OUT_TOO_EARLY', 'Too early.'));
+    final early = await repo.checkOut('sa-1').then<Object?>((_) => null, onError: (Object e) => e);
+    expect((early as CheckOutTooEarly).opensAt, now.add(const Duration(days: 3, hours: 8)));
+
+    api.on('POST /api/me/shifts/sa-1/check-out', (_) => shiftJson(checkInAt: now, checkOutAt: now));
+    await repo.checkOut('sa-1');
+    final shift = (await repo.watchShifts().first).single;
+    expect((shift.checkedOutAt, shift.isCheckedOut), (now, true));
   });
 
   test('swaps: candidates, sending a request, and a refused request', () async {

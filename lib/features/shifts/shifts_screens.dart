@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -246,9 +248,11 @@ class _TodayCard extends StatelessWidget {
           Expanded(
             child: Text(dateLabel, style: TextStyle(color: c.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
           ),
-          shift.isCheckedIn
-              ? Pill(label: 'Checked in', fg: c.success, bg: c.successTint, dot: true)
-              : Pill(label: startsIn(shift.start, shift.end, now), fg: c.primary, bg: c.primaryTint),
+          shift.isCheckedOut
+              ? Pill(label: 'Checked out', fg: c.textMuted, bg: c.surface2)
+              : shift.isCheckedIn
+                  ? Pill(label: 'Checked in', fg: c.success, bg: c.successTint, dot: true)
+                  : Pill(label: startsIn(shift.start, shift.end, now), fg: c.primary, bg: c.primaryTint),
         ]),
         const SizedBox(height: 6),
         Row(children: [
@@ -256,9 +260,13 @@ class _TodayCard extends StatelessWidget {
           Icon(Icons.chevron_right, color: c.textDim, semanticLabel: 'Shift detail'),
         ]),
         // Zone and check-in time live in Shift detail.
-        if (shift.isCheckedIn)
-          const SizedBox.shrink()
-        else if (!ended) ...[
+        if (shift.isCheckedOut) ...[
+          const SizedBox(height: 10),
+          Text('Checked out at ${hm(shift.checkedOutAt!)}.', style: theme.bodySmall),
+        ] else if (shift.isCheckedIn) ...[
+          const SizedBox(height: 14),
+          CheckOutButton(shift: shift, now: now),
+        ] else if (!ended) ...[
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: busy ? null : onCheckIn,
@@ -345,13 +353,15 @@ class ShiftDetailScreen extends ConsumerWidget {
     final incoming = ref.watch(incomingSwapByShiftProvider)[shiftId];
     final shown = incoming ?? (mine?.status == SwapStatus.cancelled ? null : mine);
     final pill = shown == null ? null : swapPill(context, shown);
-    final (status, fg, bg) = shift.isCheckedIn
-        ? ('Checked in', c.success, c.successTint)
-        : !now.isBefore(shift.end)
-            ? ('Ended', c.textMuted, c.surface2)
-            : shift.isActiveAt(now)
-                ? ('In progress', c.warning, c.warningTint)
-                : ('Scheduled · ${startsIn(shift.start, shift.end, now)}', c.primary, c.primaryTint);
+    final (status, fg, bg) = shift.isCheckedOut
+        ? ('Checked out', c.textMuted, c.surface2)
+        : shift.isCheckedIn
+            ? ('Checked in', c.success, c.successTint)
+            : !now.isBefore(shift.end)
+                ? ('Ended', c.textMuted, c.surface2)
+                : shift.isActiveAt(now)
+                    ? ('In progress', c.warning, c.warningTint)
+                    : ('Scheduled · ${startsIn(shift.start, shift.end, now)}', c.primary, c.primaryTint);
     return Scaffold(
       appBar: AppBar(title: const Text('Shift detail')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
@@ -362,7 +372,7 @@ class ShiftDetailScreen extends ConsumerWidget {
                 child: Text(_dayHeader.format(shift.start.toLocal()).toUpperCase(),
                     style: TextStyle(color: c.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
               ),
-              Pill(label: status, fg: fg, bg: bg, dot: shift.isCheckedIn),
+              Pill(label: status, fg: fg, bg: bg, dot: shift.isCheckedIn && !shift.isCheckedOut),
             ]),
             const SizedBox(height: 6),
             Text(shift.label, style: theme.titleLarge),
@@ -378,10 +388,18 @@ class ShiftDetailScreen extends ConsumerWidget {
               const SizedBox(height: 6),
               FactLine(icon: Icons.login, text: 'Checked in at ${hm(shift.checkedInAt!)}'),
             ],
+            if (shift.isCheckedOut) ...[
+              const SizedBox(height: 6),
+              FactLine(icon: Icons.logout, text: 'Checked out at ${hm(shift.checkedOutAt!)}'),
+            ],
             if (pill != null) ...[const SizedBox(height: 12), pill],
           ]),
         ),
         const SizedBox(height: 22),
+        if (shift.isCheckedIn && !shift.isCheckedOut) ...[
+          CheckOutButton(shift: shift, now: now),
+          const SizedBox(height: 10),
+        ],
         if (incoming != null)
           FilledButton(onPressed: () => context.go('/shifts/swaps/${incoming.requestId}'), child: const Text('Review swap request'))
         else if (mine != null && mine.status.isOpen)
@@ -398,6 +416,91 @@ class ShiftDetailScreen extends ConsumerWidget {
         OutlinedButton(onPressed: () => context.go('/shifts'), child: const Text('Back to my shifts')),
       ]),
     );
+  }
+}
+
+/// Check-out for a checked-in shift. It opens when the shift ends and only saves the time.
+class CheckOutButton extends ConsumerStatefulWidget {
+  const CheckOutButton({super.key, required this.shift, required this.now});
+  final Shift shift;
+  final DateTime now;
+
+  @override
+  ConsumerState<CheckOutButton> createState() => _CheckOutButtonState();
+}
+
+class _CheckOutButtonState extends ConsumerState<CheckOutButton> {
+  bool _busy = false;
+  String? _error;
+
+  /// Rebuilds the button when the shift ends, so it opens without leaving the screen.
+  Timer? _opens;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(CheckOutButton old) {
+    super.didUpdateWidget(old);
+    if (old.shift.end != widget.shift.end) _schedule();
+  }
+
+  void _schedule() {
+    _opens?.cancel();
+    final wait = widget.shift.end.difference(widget.now);
+    if (!wait.isNegative) _opens = Timer(wait + const Duration(seconds: 1), () => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  void dispose() {
+    _opens?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkOut() async {
+    // The button leaves the screen once the shift is checked out, so keep the messenger first.
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final shift = await ref.read(operationsRepositoryProvider).checkOut(widget.shift.shiftId);
+      messenger.showSnackBar(SnackBar(content: Text('Checked out at ${hm(shift.checkedOutAt!)}')));
+    } on CheckOutTooEarly catch (e) {
+      if (mounted) setState(() => _error = 'Check-out opens at ${hm(e.opensAt)}, when your shift ends.');
+    } on StateError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on OperationFailed catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final open = widget.shift.canCheckOutAt(ref.read(clockProvider)());
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(
+        onPressed: open && !_busy ? _checkOut : null,
+        icon: _busy
+            ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.textDim))
+            : const Icon(Icons.logout),
+        label: Text(_busy ? 'Checking out…' : 'Check out'),
+      ),
+      const SizedBox(height: 8),
+      if (_error != null)
+        InfoBanner(tone: BannerTone.warning, icon: Icons.schedule, title: 'Could not check out', body: _error)
+      else
+        Text(open ? 'Your shift has ended. Check out to save your leaving time.' : 'Check-out opens at ${hm(widget.shift.end)}, when your shift ends.',
+            style: theme.bodySmall),
+    ]);
   }
 }
 

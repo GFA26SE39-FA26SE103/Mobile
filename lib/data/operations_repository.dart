@@ -9,6 +9,9 @@ abstract class OperationsRepository {
   Stream<List<Shift>> watchShifts();
   Future<Shift> checkIn(String shiftId);
 
+  /// Saves the check-out time. Opens when the shift ends; throws [CheckOutTooEarly] before that.
+  Future<Shift> checkOut(String shiftId);
+
   /// Requests I sent and requests colleagues sent me, newest first.
   Stream<List<ShiftSwapRequest>> watchSwapRequests();
 

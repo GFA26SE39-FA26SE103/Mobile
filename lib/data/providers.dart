@@ -77,16 +77,22 @@ final unreadCountProvider = Provider<int>(
   (ref) => ref.watch(notificationsProvider).valueOrNull?.where((n) => !n.read).length ?? 0,
 );
 
-/// Prefer an active checked-in shift, then any active shift or open check-in
-/// window, including shifts that start on a different calendar date.
+/// How long an ended, checked-in shift stays on the home card waiting for check-out.
+/// Older ones can still be checked out from Shift detail.
+const checkOutReminder = Duration(hours: 12);
+
+/// Prefer an active checked-in shift, then any active shift or open check-in window (including
+/// shifts that start on a different calendar date), then a just-ended shift waiting for check-out.
 Shift? primaryShiftForToday(Iterable<Shift> shifts, DateTime now) {
   final ordered = shifts.toList()..sort((a, b) => a.start.compareTo(b.start));
   final remaining = ordered.where((s) => now.isBefore(s.end));
   final active = remaining.where((s) => s.isActiveAt(now));
   final today = ordered.where((s) => s.isTodayAt(now));
+  final awaitingCheckOut = ordered.where((s) => s.canCheckOutAt(now) && now.difference(s.end) < checkOutReminder);
   return active.where((s) => s.isCheckedIn).firstOrNull ??
       active.firstOrNull ??
       remaining.where((s) => !now.isBefore(s.checkInOpensAt)).firstOrNull ??
+      awaitingCheckOut.lastOrNull ??
       today.where((s) => now.isBefore(s.end)).firstOrNull ??
       today.lastOrNull;
 }
