@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictate or record a voice note for your issue report.</string>
+	<string>Dictate your issue report as text.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Turn your spoken report into text for review.</string>
 	<key>NSCameraUsageDescription</key>

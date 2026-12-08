@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Task offers wake the screen like an incoming call (full-screen intent). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
-    <!-- Voice reports: dictation and optional recorded notes for Backend transcription/storage. -->
+    <!-- Microphone access for speech-to-text dictation. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Supermarket Staff"

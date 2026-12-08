@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -368,9 +367,6 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
     });
     try {
       final receipt = await ref.read(operationsRepositoryProvider).submitReport(draft);
-      if (draft.voicePath != null) {
-        unawaited(File(draft.voicePath!).delete().catchError((Object _) => File(draft.voicePath!)));
-      }
       ref.read(reportReceiptProvider.notifier).state = receipt;
       ref.read(reportDraftProvider.notifier).state = null;
       if (mounted) context.go('/report/submitted');
@@ -416,7 +412,7 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
     final theme = Theme.of(context).textTheme;
     final shift = ref.watch(todayShiftProvider);
     final zone = shift != null && shift.isCheckedIn ? shift.zoneName : 'the zone';
-    final source = [if (draft.fromVoice) 'voice note' else if (draft.note.isNotEmpty) 'note', if (draft.photoPaths.isNotEmpty) 'photo'];
+    final source = [if (draft.fromVoice) 'dictation' else if (draft.note.isNotEmpty) 'note', if (draft.photoPaths.isNotEmpty) 'photo'];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Review report'),

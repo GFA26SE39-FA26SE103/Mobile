@@ -262,11 +262,9 @@ void main() {
         'Use a JPEG or PNG photo of at most 10 MB. (REPORT_PHOTO_INVALID)');
   });
 
-  test('recorded audio reaches draft and final report; transcript is reviewable', () async {
+  test('dictation sends text without audio and ignores a legacy server transcript', () async {
     final (:repo, :api) = build();
-    final directory = await Directory('.dart_tool').createTemp('report-voice-test');
-    addTearDown(() => directory.delete(recursive: true));
-    final voice = File('${directory.path}/note.m4a')..writeAsBytesSync([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70]);
+    const note = 'Please clean aisle four.';
     api.on('GET /api/staff-reports/incident-types', (_) => []);
     api.on('GET /api/staff-reports/task-types', (_) => [
       {'code': 'TT-11', 'name': 'Clean area', 'routineEligible': true}
@@ -276,25 +274,25 @@ void main() {
     ]);
     api.on('POST /api/staff-reports/draft', (request) {
       final form = request.data as FormData;
-      expect(form.files.single.key, 'voice');
-      expect(form.files.single.value.contentType.toString(), 'audio/mp4');
+      expect(form.files, isEmpty);
+      expect(form.fields.singleWhere((entry) => entry.key == 'note').value, note);
       return {
         'title': 'Clean aisle', 'description': 'Clean aisle', 'reportCategory': 'ROUTINE_REQUEST',
-        'suggestedTaskTypeCodes': ['TT-11'], 'transcript': 'Please clean aisle four.', 'needsReview': true,
+        'suggestedTaskTypeCodes': ['TT-11'], 'transcript': note, 'needsReview': true,
       };
     });
     api.on('GET /api/staff-reports/routine-overlaps', (_) => []);
     api.on('POST /api/staff-reports', (request) {
       final form = request.data as FormData;
-      expect(form.files.single.key, 'voice');
+      expect(form.files, isEmpty);
       expect(form.fields.singleWhere((entry) => entry.key == 'description').value, 'Clean aisle');
       return {
         'reportId': '00000000-0000-4000-8000-000000000001', 'title': 'Clean aisle', 'confirmedAt': utc(now),
       };
     });
-    final draft = await repo.extractReport('', [], fromVoice: true, voicePath: voice.path);
-    expect(draft.note, 'Please clean aisle four.');
-    expect(draft.voicePath, voice.path);
+    final draft = await repo.extractReport(note, [], fromVoice: true);
+    expect(draft.note, note);
+    expect(draft.fromVoice, isTrue);
     expect(draft.typeCode, 'TT-11');
     expect(draft.withSelection(zoneId: 'z-b').validate(), isNull);
     await repo.submitReport(draft.withSelection(zoneId: 'z-b'));
