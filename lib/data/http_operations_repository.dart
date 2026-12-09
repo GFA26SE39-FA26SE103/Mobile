@@ -304,6 +304,7 @@ class HttpOperationsRepository implements OperationsRepository {
       eventClearedAt: _timeOrNull(json['eventClearedAt']),
       expiresAt: _timeOrNull(json['expiresAt']),
       dispatchScope: json['dispatchScope'] as String?,
+      detectionEvidence: _detectionEvidenceOf(json, '/api/task-offers/${json['offerId']}/detection-evidence'),
     );
   }
 
@@ -336,7 +337,31 @@ class HttpOperationsRepository implements OperationsRepository {
       eventClearedAt: _timeOrNull(json['eventClearedAt']),
       verificationMode: VerificationMode.fromCode(json['verificationMode']),
       rejectionCount: (json['rejectionCount'] as int?) ?? 0,
+      detectionEvidence: _detectionEvidenceOf(json, '/api/tasks/${json['taskId']}/detection-evidence'),
     );
+  }
+
+  static List<DetectionEvidence> _detectionEvidenceOf(Map json, String path) {
+    final raw = json['detectionEvidence'];
+    if (raw is! List) return const [];
+    final result = <DetectionEvidence>[];
+    final levels = <String>{};
+    for (final frame in raw) {
+      if (frame is! Map) continue;
+      final priority = frame['priority'];
+      final time = frame['capturedAt'];
+      final url = frame['imageUrl'];
+      if (priority is! String || !const {'WARNING', 'CRITICAL'}.contains(priority)
+          || time is! String || url != '$path/$priority') {
+        continue;
+      }
+      final capturedAt = DateTime.tryParse(time);
+      if (capturedAt == null || !levels.add(priority)) continue;
+      // Only same-API, offer/task-scoped URLs; never send the session token to an arbitrary host.
+      result.add(DetectionEvidence(priority: priority, capturedAt: capturedAt.toLocal(), imageUrl: url as String));
+      if (result.length == 2) break;
+    }
+    return result;
   }
 
   static NotificationKind _kind(String type) => switch (type) {

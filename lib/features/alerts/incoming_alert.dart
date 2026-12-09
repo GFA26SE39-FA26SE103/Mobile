@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
+import '../tasks/detection_evidence.dart';
 
 final incomingOfferProvider = StreamProvider<TaskOffer>((ref) => ref.watch(operationsRepositoryProvider).incomingOffers());
 
@@ -230,6 +231,10 @@ class _TaskOfferSheetState extends ConsumerState<TaskOfferSheet> {
         if (_error != null) ...[
           const SizedBox(height: 12),
           InfoBanner(tone: BannerTone.danger, icon: Icons.error_outline, title: _error!),
+        ],
+        if (offer.origin == TaskOrigin.operationalEvent && offer.detectionEvidence.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DetectionEvidenceCard(frames: offer.detectionEvidence),
         ],
         const SizedBox(height: 16),
         ...switch (_phase) {

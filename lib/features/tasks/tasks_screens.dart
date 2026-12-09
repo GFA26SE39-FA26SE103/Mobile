@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
 import 'complete_task_screen.dart' show EvidenceImage, laneText, reworkText;
+import 'detection_evidence.dart';
 
 class MyTasksScreen extends ConsumerStatefulWidget {
   const MyTasksScreen({super.key});
@@ -332,6 +333,10 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
             ],
           ]),
         ),
+        if (task.origin == TaskOrigin.operationalEvent && task.detectionEvidence.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DetectionEvidenceCard(frames: task.detectionEvidence),
+        ],
         if (reportPhotos.isNotEmpty) ...[
           const SizedBox(height: 12),
           _ReportPhotos(urls: reportPhotos),

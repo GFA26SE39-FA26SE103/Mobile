@@ -129,6 +129,14 @@ class Eligibility {
 /// other reason). `expired`: this Staff member did not respond in time, which is not a decline.
 enum OfferStatus { open, takenByOther, accepted, declined, expired, eventCleared, withdrawn }
 
+/// A camera snapshot of the source Event, distinct from Staff completion photos.
+class DetectionEvidence {
+  const DetectionEvidence({required this.priority, required this.capturedAt, required this.imageUrl});
+  final String priority;
+  final DateTime capturedAt;
+  final String imageUrl;
+}
+
 /// A Task offered to eligible zone staff. The first valid acceptance wins (BR-21).
 class TaskOffer {
   const TaskOffer({
@@ -155,6 +163,7 @@ class TaskOffer {
     this.eventClearedAt,
     this.expiresAt,
     this.dispatchScope,
+    this.detectionEvidence = const [],
   });
 
   /// BR-22: re-notify every 60 s up to the configured limit, then the Operator assigns manually.
@@ -200,6 +209,7 @@ class TaskOffer {
 
   /// TaskOffer V7 `dispatch_scope`: how far the search has reached.
   final String? dispatchScope;
+  final List<DetectionEvidence> detectionEvidence;
 
   bool get isOpen => status == OfferStatus.open;
 
@@ -242,6 +252,7 @@ class TaskOffer {
         eventClearedAt: eventClearedAt ?? this.eventClearedAt,
         expiresAt: expiresAt ?? this.expiresAt,
         dispatchScope: dispatchScope,
+        detectionEvidence: detectionEvidence,
       );
 }
 
@@ -315,6 +326,7 @@ class StaffTask {
     this.eventClearedAt,
     this.verificationMode,
     this.rejectionCount = 0,
+    this.detectionEvidence = const [],
   });
 
   final String taskId;
@@ -345,6 +357,7 @@ class StaffTask {
 
   /// Operator rejections of this Task so far, counted across every Staff member who held it (BR-36).
   final int rejectionCount;
+  final List<DetectionEvidence> detectionEvidence;
 
   /// Incident corrective Tasks take an after photo or, if there is none, a note with the reason (BR-34).
   bool get acceptsNoteInsteadOfPhoto => origin == TaskOrigin.incident;
@@ -376,6 +389,7 @@ class StaffTask {
         eventClearedAt: eventClearedAt ?? this.eventClearedAt,
         verificationMode: verificationMode,
         rejectionCount: rejectionCount,
+        detectionEvidence: detectionEvidence,
       );
 }
 

@@ -198,6 +198,34 @@ Map<String, Object?> swapJson({String status = 'PENDING_PEER', String viewerRole
 }
 
 void main() {
+  test('offers and tasks keep detection snapshots with their own protected URLs', () async {
+    final (:repo, :api) = build();
+    Map<String, Object?> snapshot(String path) => {'priority': 'CRITICAL', 'capturedAt': utc(now), 'imageUrl': '$path/CRITICAL'};
+    api.on('GET /api/me/tasks', (_) => [taskJson()..['detectionEvidence'] = [snapshot('/api/tasks/task-1/detection-evidence')]]);
+    api.on('GET /api/me/task-offers', (_) => [offerJson()..['detectionEvidence'] = [snapshot('/api/task-offers/off-1/detection-evidence')]]);
+    await repo.refresh();
+    final task = (await repo.watchTasks().first).single;
+    final offer = (await repo.watchOpenOffers().first).single;
+    expect(task.detectionEvidence.single.imageUrl, '/api/tasks/task-1/detection-evidence/CRITICAL');
+    expect(offer.detectionEvidence.single.imageUrl, '/api/task-offers/off-1/detection-evidence/CRITICAL');
+    expect(task.copyWith(status: TaskStatus.submitted).detectionEvidence.single.capturedAt, now);
+    expect(offer.copyWith(attempt: 2).detectionEvidence.single.priority, 'CRITICAL');
+  });
+
+  test('invalid or foreign evidence cannot break tasks or receive the session token', () async {
+    final (:repo, :api) = build();
+    api.on('GET /api/me/tasks', (_) => [taskJson()..['detectionEvidence'] = [
+      null,
+      {'priority': 'CRITICAL', 'capturedAt': utc(now), 'imageUrl': 'https://untrusted.test/photo.jpg'},
+      {'priority': 'WARNING', 'capturedAt': utc(now), 'imageUrl': '/api/tasks/another-task/detection-evidence/WARNING'},
+      {'priority': 'CRITICAL', 'capturedAt': 'bad date', 'imageUrl': '/api/tasks/task-1/detection-evidence/CRITICAL'},
+    ]]);
+    await repo.refresh();
+    expect((await repo.watchTasks().first).single.detectionEvidence, isEmpty);
+    expect((await repo.watchOpenOffers().first).single.detectionEvidence, isEmpty);
+    expect(api.calls.every((call) => !call.path.contains('untrusted.test')), isTrue);
+  });
+
   for (final code in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'WARNING', 'INFO']) {
     test('preserves $code on tasks, offers and notifications', () async {
       final (:repo, :api) = build();
