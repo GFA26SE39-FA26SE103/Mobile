@@ -46,6 +46,11 @@ the first offer arrives on its own after about 6 seconds.
 
 ## Run
 
+The approved Supermarket Ops logo is shared with the web frontend. It appears in
+the sign-in/session header and existing Android launcher icon sizes. See
+[brand assets](assets/branding/README.md) to regenerate PNG sizes. The team builds
+and installs the Android app through its normal workflow.
+
 ```bash
 flutter pub get
 # Shared Dev API, the default (writes to the team's Dev database; sign in with a STAFF account)

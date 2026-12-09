@@ -16,12 +16,11 @@ class BrandHeader extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Container(
+        Image.asset(
+          'assets/branding/logo.png',
           width: 44,
           height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(12)),
-          child: Text('SO', style: TextStyle(color: c.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+          excludeFromSemantics: true,
         ),
         const SizedBox(width: 12),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
