@@ -523,6 +523,7 @@ class ReportDraft {
     this.confidenceLevel,
     this.evidence,
     this.aiIssue,
+    this.handleMyself = false,
   });
 
   final String note;
@@ -551,6 +552,9 @@ class ReportDraft {
 
   /// Why the AI suggestion is missing (server error code and message); null when the AI answered.
   final String? aiIssue;
+
+  /// The reporter will handle the corrective/routine task themselves: it starts in progress for them, with no offer.
+  final bool handleMyself;
 
   /// True once the staff member changed any field the AI filled in.
   final bool edited;
@@ -592,11 +596,12 @@ class ReportDraft {
       confidenceLevel: confidenceLevel,
       evidence: evidence,
       aiIssue: aiIssue,
+      handleMyself: handleMyself,
     );
   }
 
   ReportDraft withSelection({String? zoneId, List<String>? taskTypeCodes, String? duplicateDecision, String? routineTaskDecision,
-      String? confirmedScenarioCode, bool clearScenario = false, String? description, bool markEdited = true}) => ReportDraft(
+      String? confirmedScenarioCode, bool clearScenario = false, String? description, bool markEdited = true, bool? handleMyself}) => ReportDraft(
     note: note, photoPaths: photoPaths, kind: kind, type: type, location: location,
     title: title, suggestedAction: suggestedAction, aiFields: aiFields, fromVoice: fromVoice, edited: edited || markEdited,
     live: live, typeCode: typeCode, zoneId: zoneId ?? this.zoneId,
@@ -608,6 +613,7 @@ class ReportDraft {
     confidenceLevel: confidenceLevel,
     evidence: evidence,
     aiIssue: aiIssue,
+    handleMyself: handleMyself ?? this.handleMyself,
   );
 
   ReportDraft defaultZoneFromShift(Shift? shift) {
@@ -654,6 +660,7 @@ class ReportReceipt {
     required this.edited,
     this.incidentCode,
     this.preview = false,
+    this.selfHandledTaskId,
   });
 
   final String reportCode;
@@ -668,6 +675,9 @@ class ReportReceipt {
 
   /// Made in the app only: the server has no StaffReport API yet, so nothing was sent.
   final bool preview;
+
+  /// Task the reporter took with "I'll handle it myself"; it is already in progress for them.
+  final String? selfHandledTaskId;
 }
 
 enum SwapReason {

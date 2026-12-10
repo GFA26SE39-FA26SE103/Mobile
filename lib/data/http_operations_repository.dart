@@ -816,6 +816,7 @@ class HttpOperationsRepository implements OperationsRepository {
     if (draft.confirmedScenarioCode != null) fields['confirmedScenarioCode'] = draft.confirmedScenarioCode;
     if (draft.duplicateDecision != null) fields['duplicateDecision'] = draft.duplicateDecision;
     if (draft.routineTaskDecision != null) fields['routineTaskDecision'] = draft.routineTaskDecision;
+    if (draft.handleMyself) fields['handleMyself'] = 'true';
     final form = FormData.fromMap(fields);
     for (final code in draft.kind == ReportKind.routineRequest ? [draft.typeCode!] : draft.taskTypeCodes) {
       form.fields.add(MapEntry('taskTypeCodes', code));
@@ -824,14 +825,26 @@ class HttpOperationsRepository implements OperationsRepository {
       form.files.add(MapEntry('photos', await MultipartFile.fromFile(path,
           contentType: DioMediaType('image', path.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'))));
     }
-    final data = (await _call(() => _dio.post<Object?>('/api/staff-reports', data: form))) as Map;
+    final Map data;
+    try {
+      data = (await _call(() => _dio.post<Object?>('/api/staff-reports', data: form))) as Map;
+    } on _Failure catch (e) {
+      // The reporter asked to handle the task but cannot take it; nothing was saved, so they can send it as a normal report.
+      if (draft.handleMyself && const {'NOT_ON_SHIFT', 'WORKLOAD_LIMIT', 'SPECIALTY_MISMATCH', 'SELF_HANDLE_INVALID'}.contains(e.code)) {
+        throw OperationFailed('${e.message} Turn off "I\'ll handle it myself" to send it to other staff.');
+      }
+      rethrow;
+    }
     final incidentId = data['incidentId'] as String?;
+    final selfHandledTaskId = data['selfHandledTaskId'] as String?;
+    if (selfHandledTaskId != null) await _tasks.refresh();
     final receipt = ReportReceipt(
       reportCode: data['reportId'] as String, outcome: draft.kind == ReportKind.routineRequest ? ReportOutcome.routineTask :
           incidentId != null ? ReportOutcome.incidentQualified : ReportOutcome.awaitingQualification,
       incidentCode: incidentId, title: data['title'] as String, location: draft.location,
       zoneName: draft.zones.where((z) => z.id == draft.zoneId).firstOrNull?.name ?? 'Selected Zone', offeredTo: 0,
       submittedAt: DateTime.tryParse(data['confirmedAt'] as String? ?? '') ?? clock(), edited: draft.edited,
+      selfHandledTaskId: selfHandledTaskId,
     );
     return receipt;
   }

@@ -387,6 +387,8 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
         _update(overlap.incident ? draft.withSelection(duplicateDecision: decision)
             : draft.withSelection(routineTaskDecision: decision));
       }
+    } on OperationFailed catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
       if (mounted) setState(() => _error = 'The report was not sent. Check your connection and try again; your edits are kept.');
     } finally {
@@ -510,6 +512,17 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
               ? 'A task is offered to staff on shift in $zone. No incident is opened.'
               : 'Checked against the incident rules. If it qualifies, an incident opens and a corrective task goes to $zone right away.',
         ),
+        if (draft.live) ...[
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.handleMyself,
+            onChanged: _sending ? null : (value) => _update(draft.withSelection(handleMyself: value, markEdited: false)),
+            title: const Text("I'll handle it myself"),
+            subtitle: const Text('The task starts right away for you, with no offer to other staff. '
+                'You must be checked in, below your task limit and have the right specialty.'),
+          ),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 12),
           InfoBanner(tone: BannerTone.danger, icon: Icons.error_outline, title: _error!),
@@ -684,6 +697,7 @@ class ReportSubmittedScreen extends ConsumerWidget {
         ),
     };
     final incident = receipt.outcome == ReportOutcome.incidentQualified;
+    final selfTask = receipt.selfHandledTaskId;
     return Scaffold(
       appBar: AppBar(title: const Text('Report submitted'), automaticallyImplyLeading: false),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
@@ -710,7 +724,8 @@ class ReportSubmittedScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(headline, textAlign: TextAlign.center, style: theme.titleLarge?.copyWith(color: incident ? c.danger : c.success)),
             const SizedBox(height: 4),
-            Text(detail, textAlign: TextAlign.center),
+            Text(selfTask != null ? 'You are handling the task yourself. It is already in progress for you; no offer was sent to other staff.' : detail,
+                textAlign: TextAlign.center),
           ]),
         ),
         const SizedBox(height: 12),
@@ -734,6 +749,11 @@ class ReportSubmittedScreen extends ConsumerWidget {
           Text('The first staff member to accept gets the task. You will see it in Alerts when someone takes it.', style: theme.bodySmall),
         ],
         const SizedBox(height: 22),
+        if (selfTask != null) ...[
+          FilledButton.icon(onPressed: () => context.go('/tasks/$selfTask'), icon: const Icon(Icons.play_arrow_outlined),
+              label: const Text('Open my task')),
+          const SizedBox(height: 10),
+        ],
         FilledButton(onPressed: () => context.go('/tasks'), child: const Text('Back to my tasks')),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: () => context.go('/report'), child: const Text('Report another issue')),
