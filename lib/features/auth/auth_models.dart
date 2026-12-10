@@ -73,3 +73,10 @@ class SignInFailure implements Exception {
   @override
   String toString() => message;
 }
+
+/// Restricted password-setup proof. Kept only in memory; never saved as an app session.
+class InitialPasswordChallenge implements Exception {
+  const InitialPasswordChallenge({required this.token, required this.email});
+  final String token;
+  final String email;
+}
