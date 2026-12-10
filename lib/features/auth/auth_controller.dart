@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +20,11 @@ class AuthRestoring extends AuthState {
 class SignedOut extends AuthState {
   const SignedOut({this.email});
   final String? email;
+}
+
+class FirstPasswordRequired extends AuthState {
+  const FirstPasswordRequired(this.challenge);
+  final InitialPasswordChallenge challenge;
 }
 
 class SignedIn extends AuthState {
@@ -113,6 +119,26 @@ class AuthController extends Notifier<AuthState> {
       _enter(verified);
     } on ApiException catch (e) {
       throw SignInFailure(_messageFor(e));
+    } on InitialPasswordChallenge catch (challenge) {
+      await ref.read(sessionStoreProvider).clear();
+      _expiryTimer?.cancel();
+      state = FirstPasswordRequired(challenge);
+    }
+  }
+
+  Future<void> completeFirstPassword(String password, String confirmation) async {
+    final current = state;
+    if (current is! FirstPasswordRequired) throw const SignInFailure('Sign in with your temporary password again.');
+    try {
+      await ref.read(dioProvider).post<void>('/api/auth/first-password', data: {
+        'token': current.challenge.token, 'password': password, 'confirmPassword': confirmation,
+      });
+      await ref.read(sessionStoreProvider).clear();
+      state = SignedOut(email: current.challenge.email);
+    } on DioException catch (error) {
+      final api = ApiException.fromDio(error);
+      throw SignInFailure(api.isNetwork ? api.message : api.status == 429
+          ? 'Too many attempts. Wait a minute, then try again.' : api.message);
     }
   }
 
@@ -127,7 +153,7 @@ class AuthController extends Notifier<AuthState> {
   Future<void> signOut() async {
     _expiryTimer?.cancel();
     final email = state is SignedIn ? state.session!.user.email : null;
-    await ref.read(pushRegistrationProvider).revoke();
+    if (state is SignedIn) await ref.read(pushRegistrationProvider).revoke();
     await ref.read(sessionStoreProvider).clear();
     state = SignedOut(email: email);
   }
@@ -144,6 +170,9 @@ class AuthController extends Notifier<AuthState> {
 
   static String _messageFor(ApiException e) {
     if (e.isNetwork) return e.message;
+    if (e.code == 'TEMP_PASSWORD_EXPIRED') {
+      return 'Your temporary password has expired. Ask your administrator to send a new invitation, or use Forgot password on the web.';
+    }
     if (e.status == 429) {
       return 'Too many attempts. Wait a few minutes, then try again.';
     }

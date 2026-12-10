@@ -9,6 +9,7 @@ import '../features/alerts/incoming_alert.dart';
 import '../features/alerts/notification_host.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/sign_in_screen.dart';
+import '../features/auth/first_password_screen.dart';
 import '../features/me/me_screen.dart';
 import '../features/report/report_screens.dart';
 import '../features/shifts/shifts_screens.dart';
@@ -32,10 +33,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       final path = state.matchedLocation;
-      final onAuthPage = path == '/sign-in' || path == '/session-expired' || path == '/splash';
+      final onAuthPage = path == '/sign-in' || path == '/session-expired' || path == '/splash' || path == '/first-password';
       return switch (auth) {
         AuthRestoring() => path == '/splash' ? null : '/splash',
         SignedOut() => path == '/sign-in' ? null : '/sign-in',
+        FirstPasswordRequired() => path == '/first-password' ? null : '/first-password',
         // From Session expired the user may go on to the sign-in form.
         SessionExpired() => path == '/session-expired' || path == '/sign-in' ? null : '/session-expired',
         SignedIn() => onAuthPage ? '/tasks' : null,
@@ -43,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
+      GoRoute(path: '/first-password', builder: (_, _) => const FirstPasswordScreen()),
       GoRoute(
         path: '/sign-in',
         builder: (_, state) {

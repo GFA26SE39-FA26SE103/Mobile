@@ -21,6 +21,13 @@ class HttpAuthRepository implements AuthRepository {
   Future<AuthSession> login(String email, String password) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>('/api/auth/login', data: {'email': email, 'password': password});
+      if (response.data?['passwordChangeRequired'] == true) {
+        final token = response.data?['passwordChangeToken'];
+        if (token is! String || token.isEmpty) {
+          throw const ApiException(status: 503, code: 'SETUP_UNAVAILABLE', message: 'Password setup is unavailable. Try signing in again.');
+        }
+        throw InitialPasswordChallenge(token: token, email: email);
+      }
       return AuthSession.fromJson(response.data!);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
