@@ -3,10 +3,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supermarket_staff/core/api/api_exception.dart';
+import 'package:supermarket_staff/core/providers.dart';
+import 'package:supermarket_staff/core/theme/app_colors.dart';
+import 'package:supermarket_staff/core/theme/app_theme.dart';
 import 'package:supermarket_staff/data/http_operations_repository.dart';
 import 'package:supermarket_staff/data/models.dart';
+import 'package:supermarket_staff/data/providers.dart';
+import 'package:supermarket_staff/features/alerts/alerts_screen.dart';
 
 /// A canned backend: each route answers with JSON, or with [Problem] for an error.
 class FakeApi implements HttpClientAdapter {
@@ -198,6 +205,36 @@ Map<String, Object?> swapJson({String status = 'PENDING_PEER', String viewerRole
 }
 
 void main() {
+  testWidgets('Alerts handles a failed first feed request and retries the recovered feed', (tester) async {
+    final (:repo, :api) = build();
+    const route = 'GET /api/me/notifications';
+    final recovered = api.routes[route]!;
+    api.on(route, (_) => const Problem(503, 'UNAVAILABLE', 'Feed temporarily unavailable'));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        operationsRepositoryProvider.overrideWithValue(repo),
+        clockProvider.overrideWithValue(() => now),
+      ],
+      child: MaterialApp(theme: buildTheme(AppColors.light, Brightness.light), home: const AlertsScreen()),
+    ));
+    // Dio can schedule zero-delay timers. Advance the widget clock while the request completes.
+    final refresh = repo.refresh();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await refresh;
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load alerts"), findsOneWidget);
+    expect(find.text('No notifications yet today.'), findsNothing);
+
+    api.on(route, recovered);
+    await tester.tap(find.text('Try again'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(api.calls.where((request) => request.path == '/api/me/notifications'), hasLength(2));
+    expect(find.text('Hoàng Lan accepted'), findsOneWidget);
+    expect(find.text("Couldn't load alerts"), findsNothing);
+  });
+
   test('offers and tasks keep detection snapshots with their own protected URLs', () async {
     final (:repo, :api) = build();
     Map<String, Object?> snapshot(String path) => {'priority': 'CRITICAL', 'capturedAt': utc(now), 'imageUrl': '$path/CRITICAL'};

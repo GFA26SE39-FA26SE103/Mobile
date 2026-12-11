@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supermarket_staff/core/api/api_exception.dart';
 import 'package:supermarket_staff/core/providers.dart';
 import 'package:supermarket_staff/core/push_notifications.dart';
 import 'package:supermarket_staff/features/auth/auth_controller.dart';
@@ -20,18 +23,38 @@ ProviderContainer containerWith(MemorySessionStore store) {
 }
 
 Future<AuthState> settled(ProviderContainer container) async {
-  container.read(authControllerProvider);
-  for (
-    var i = 0;
-    i < 20 && container.read(authControllerProvider) is AuthRestoring;
-    i++
-  ) {
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+  final done = Completer<AuthState>();
+  final subscription = container.listen(authControllerProvider, (_, state) {
+    if (state is! AuthRestoring && !done.isCompleted) done.complete(state);
+  }, fireImmediately: true);
+  try {
+    return await done.future.timeout(const Duration(seconds: 3));
+  } finally {
+    subscription.close();
   }
-  return container.read(authControllerProvider);
 }
 
 void main() {
+  test('a cached disabled Staff never enters the workspace during restoration', () async {
+    final store = MemorySessionStore(sessionFor(staffUser));
+    final repo = _DelayedAccountLookup();
+    final container = ProviderContainer(overrides: [
+      sessionStoreProvider.overrideWithValue(store),
+      authRepositoryProvider.overrideWithValue(repo),
+    ]);
+    addTearDown(container.dispose);
+    final transitions = <AuthState>[];
+    container.listen(authControllerProvider, (_, state) => transitions.add(state));
+    await repo.started.future;
+    final whileChecking = container.read(authControllerProvider);
+    repo.account.completeError(const ApiException(status: 401, message: 'Account unavailable'));
+    await Future<void>.delayed(Duration.zero);
+    expect(whileChecking, isA<AuthRestoring>());
+    expect(transitions.whereType<SignedIn>(), isEmpty);
+    expect(container.read(authControllerProvider).session, isNull);
+    expect(store.saved, isNull);
+  });
+
   test('a staff account signs in and the session is remembered', () async {
     final store = MemorySessionStore();
     final container = containerWith(store);
@@ -153,6 +176,17 @@ void main() {
       expect(container.read(authControllerProvider), isA<SignedOut>());
     },
   );
+}
+
+class _DelayedAccountLookup extends MockAuthRepository {
+  final started = Completer<void>();
+  final account = Completer<AuthUser>();
+
+  @override
+  Future<AuthUser> me(String accessToken) {
+    started.complete();
+    return account.future;
+  }
 }
 
 class _FakeDeviceApi implements DeviceRegistrationApi {

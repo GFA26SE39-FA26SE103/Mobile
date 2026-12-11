@@ -70,19 +70,21 @@ class AuthController extends Notifier<AuthState> {
       state = SessionExpired(saved.user);
       return;
     }
-    _enter(saved);
-    // Re-check the account in the background; a 401 ends the session via the API interceptor.
     try {
       final user = await ref.read(authRepositoryProvider).me(saved.accessToken);
-      if (state is! SignedIn) return;
-      if (!user.isStaff || !user.isActive) {
-        await signOut();
-      } else {
-        state = SignedIn(saved.withUser(user));
+      if (user.isStaff && user.isActive && !saved.isExpiredAt(_now())) {
+        _enter(saved.withUser(user));
+        return;
       }
     } on ApiException catch (e) {
-      if (e.status == 401) expire();
+      if (e.status != 401 && e.status != 403 && e.code != 'ACCOUNT_DISABLED') {
+        // A temporary service failure can be retried on the next launch.
+        state = SignedOut(email: saved.user.email);
+        return;
+      }
     }
+    await ref.read(sessionStoreProvider).clear();
+    state = SignedOut(email: saved.user.email);
   }
 
   /// Signs in and reports each stage so the UI can show real progress.

@@ -91,8 +91,9 @@ class HttpOperationsRepository implements OperationsRepository {
         ]);
     _notifications = _Feed(() async => [for (final n in await _get('/api/me/notifications') as List) _notificationOf(n as Map)]);
     _swaps = _Feed(() async => [for (final r in await _get('/api/me/swap-requests') as List) _swapOf(r as Map)]);
-    _offersSub = _offers._controller.stream.listen(_deliverOffers);
-    _notesSub = _notifications._controller.stream.listen(_followNotifications);
+    // Screens observe feed failures. Local notification side effects consume successful lists only.
+    _offersSub = _offers._controller.stream.listen(_deliverOffers, onError: (Object _) {});
+    _notesSub = _notifications._controller.stream.listen(_followNotifications, onError: (Object _) {});
     if (poll) {
       unawaited(refresh());
       _startTimers();
