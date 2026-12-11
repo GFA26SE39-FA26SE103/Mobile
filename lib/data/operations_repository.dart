@@ -86,6 +86,9 @@ abstract class OperationsRepository {
 
   // Notifications
   Stream<List<AppNotification>> watchNotifications();
+
+  /// true while the latest notification refresh failed, so the list on screen may be out of date.
+  Stream<bool> watchNotificationsFailing();
   Future<void> markAllRead();
 
   // StaffReport (Report → AI extract → Confirm → stored; routine Task or Incident qualification)

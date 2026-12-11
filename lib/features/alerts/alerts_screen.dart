@@ -18,7 +18,9 @@ class AlertsScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final eligibility = ref.watch(eligibilityProvider).valueOrNull;
     final open = ref.watch(openOffersProvider).valueOrNull ?? const <TaskOffer>[];
-    final notes = ref.watch(notificationsProvider).valueOrNull ?? const <AppNotification>[];
+    final notesState = ref.watch(notificationsProvider);
+    final notes = notesState.valueOrNull ?? const <AppNotification>[];
+    final failing = (ref.watch(notificationsFailingProvider).valueOrNull ?? false) || (notesState.hasError && !notesState.hasValue);
     final unread = notes.where((n) => !n.read).length;
     final todayStart = DateTime(now.year, now.month, now.day);
     final today = notes.where((n) => !n.createdAt.isBefore(todayStart)).toList();
@@ -27,6 +29,22 @@ class AlertsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Alerts')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        if (failing) ...[
+          const SizedBox(height: 8),
+          InfoBanner(
+            tone: BannerTone.danger,
+            icon: Icons.cloud_off_outlined,
+            title: "Couldn't load alerts",
+            body: notes.isEmpty
+                ? 'Check your connection and try again.'
+                : 'Showing the last list you received. It may be out of date.',
+            action: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
+              onPressed: () => ref.read(operationsRepositoryProvider).refresh(),
+              child: const Text('Try again'),
+            ),
+          ),
+        ],
         if (eligibility != null && !eligibility.checkedIn) ...[
           const SizedBox(height: 8),
           InfoBanner(
@@ -57,7 +75,7 @@ class AlertsScreen extends ConsumerWidget {
                 )
               : null,
         ),
-        if (today.isEmpty)
+        if (today.isEmpty && !failing)
           Text('No notifications yet today.', style: Theme.of(context).textTheme.bodySmall)
         else
           for (final n in today) ...[_NotificationTile(note: n, now: now), const SizedBox(height: 10)],

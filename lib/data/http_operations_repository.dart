@@ -15,12 +15,27 @@ class _Feed<T> {
   T? _value;
   Object? _error;
   Future<void>? _loading;
+  final _health = StreamController<bool>.broadcast();
+  bool _failing = false;
 
   T? get value => _value;
+
+  /// true while the latest load failed (the last good value, if any, is still shown).
+  Stream<bool> get failing async* {
+    yield _failing;
+    yield* _health.stream;
+  }
+
+  void _setFailing(bool next) {
+    if (_failing == next) return;
+    _failing = next;
+    if (!_health.isClosed) _health.add(next);
+  }
 
   set value(T next) {
     _value = next;
     _error = null;
+    _setFailing(false);
     if (!_controller.isClosed) _controller.add(next);
   }
 
@@ -40,13 +55,17 @@ class _Feed<T> {
           value = await _load();
         } catch (e, s) {
           _error = e;
+          _setFailing(true);
           if (_value == null && !_controller.isClosed) _controller.addError(e, s);
         } finally {
           _loading = null;
         }
       }();
 
-  void close() => _controller.close();
+  void close() {
+    _controller.close();
+    _health.close();
+  }
 }
 
 /// [OperationsRepository] over the backend API (`docs/API.md`, MF-02 staff tasks and MF-04 swaps).
@@ -722,6 +741,9 @@ class HttpOperationsRepository implements OperationsRepository {
 
   @override
   Stream<List<AppNotification>> watchNotifications() => _notifications.stream;
+
+  @override
+  Stream<bool> watchNotificationsFailing() => _notifications.failing;
 
   @override
   Future<void> markAllRead() async {

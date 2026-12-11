@@ -73,6 +73,11 @@ final notificationsProvider = StreamProvider<List<AppNotification>>(
   (ref) => ref.watch(operationsRepositoryProvider).watchNotifications(),
 );
 
+/// true while the latest notification refresh failed; Alerts then warns that the list may be out of date.
+final notificationsFailingProvider = StreamProvider<bool>(
+  (ref) => ref.watch(operationsRepositoryProvider).watchNotificationsFailing(),
+);
+
 final unreadCountProvider = Provider<int>(
   (ref) => ref.watch(notificationsProvider).valueOrNull?.where((n) => !n.read).length ?? 0,
 );

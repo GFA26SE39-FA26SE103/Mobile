@@ -923,6 +923,9 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   Stream<List<AppNotification>> watchNotifications() => _notifications.stream;
 
   @override
+  Stream<bool> watchNotificationsFailing() => Stream.value(false);
+
+  @override
   Future<void> markAllRead() async {
     _notifications.value = [for (final n in _notifications.value) n.read ? n : n.markRead()];
   }
