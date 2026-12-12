@@ -518,7 +518,6 @@ class ReportDraft {
     this.duplicateDecision,
     this.routineTaskDecision,
     this.reportId,
-    this.confirmedScenarioCode,
     this.description = '',
     this.confidenceLevel,
     this.evidence,
@@ -544,7 +543,6 @@ class ReportDraft {
   final String? duplicateDecision;
   final String? routineTaskDecision;
   final String? reportId;
-  final String? confirmedScenarioCode;
   final String description;
   /// Model self-assessment, not a calibrated probability or approval.
   final String? confidenceLevel;
@@ -591,7 +589,6 @@ class ReportDraft {
       duplicateDecision: field == ReportField.type || field == ReportField.kind ? null : duplicateDecision,
       routineTaskDecision: field == ReportField.type || field == ReportField.kind ? null : routineTaskDecision,
       reportId: reportId,
-      confirmedScenarioCode: field == ReportField.type || field == ReportField.kind ? null : confirmedScenarioCode,
       description: description,
       confidenceLevel: confidenceLevel,
       evidence: evidence,
@@ -601,14 +598,13 @@ class ReportDraft {
   }
 
   ReportDraft withSelection({String? zoneId, List<String>? taskTypeCodes, String? duplicateDecision, String? routineTaskDecision,
-      String? confirmedScenarioCode, bool clearScenario = false, String? description, bool markEdited = true, bool? handleMyself}) => ReportDraft(
+      String? description, bool markEdited = true, bool? handleMyself}) => ReportDraft(
     note: note, photoPaths: photoPaths, kind: kind, type: type, location: location,
     title: title, suggestedAction: suggestedAction, aiFields: aiFields, fromVoice: fromVoice, edited: edited || markEdited,
     live: live, typeCode: typeCode, zoneId: zoneId ?? this.zoneId,
     taskTypeCodes: taskTypeCodes ?? this.taskTypeCodes, incidentTypes: incidentTypes, taskTypes: taskTypes,
     zones: zones, duplicateDecision: zoneId != null && zoneId != this.zoneId ? null : duplicateDecision ?? this.duplicateDecision,
     routineTaskDecision: zoneId != null && zoneId != this.zoneId ? null : routineTaskDecision ?? this.routineTaskDecision, reportId: reportId,
-    confirmedScenarioCode: clearScenario ? null : confirmedScenarioCode ?? this.confirmedScenarioCode,
     description: description ?? this.description,
     confidenceLevel: confidenceLevel,
     evidence: evidence,
@@ -628,10 +624,6 @@ class ReportDraft {
     if (live && zoneId == null) return 'Select a Zone.';
     if (live && typeCode == null) return 'Select a category.';
     if (live && kind == ReportKind.potentialIncident && taskTypeCodes.isEmpty) return 'Select at least one corrective Task type.';
-    if (live && confirmedScenarioCode == 'EXPOSED_ELECTRICAL_WIRE' &&
-        !(taskTypeCodes.length == 2 && taskTypeCodes.contains('TT-12') && taskTypeCodes.contains('TT-13'))) {
-      return 'Exposed electrical wire requires TT-12 and TT-13.';
-    }
     return null;
   }
 }

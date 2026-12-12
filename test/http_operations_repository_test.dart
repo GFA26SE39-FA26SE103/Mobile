@@ -418,10 +418,10 @@ void main() {
   test('similar Incident requires explicit Staff decision before POST', () async {
     final (:repo, :api) = build();
     api.on('GET /api/staff-reports/incident-types', (_) => [
-      {'code': 'SAFETY_HAZARD', 'name': 'Safety hazard', 'allowedTaskTypeCodes': ['TT-12']}
+      {'code': 'SAFETY_HAZARD', 'name': 'Safety hazard', 'allowedTaskTypeCodes': ['CUSTOM-1']}
     ]);
     api.on('GET /api/staff-reports/task-types', (_) => [
-      {'code': 'TT-12', 'name': 'Isolate area', 'routineEligible': false}
+      {'code': 'CUSTOM-1', 'name': 'Secure area', 'routineEligible': false}
     ]);
     api.on('GET /api/staff-reports/zones', (_) => [
       {'zoneId': 'z-b', 'name': 'Zone B', 'floorName': 'Floor 1'}
@@ -430,18 +430,18 @@ void main() {
       'title': 'Exposed wire', 'reportCategory': 'POTENTIAL_INCIDENT', 'incidentTypeCode': 'SAFETY_HAZARD',
     });
     api.on('GET /api/staff-reports/duplicates', (_) => [{'incidentId': 'inc-1', 'taskIds': []}]);
-    final draft = (await repo.extractReport('exposed wire', [])).withSelection(zoneId: 'z-b', taskTypeCodes: ['TT-12']);
+    final draft = (await repo.extractReport('exposed wire', [])).withSelection(zoneId: 'z-b', taskTypeCodes: ['CUSTOM-1']);
     await expectLater(repo.submitReport(draft), throwsA(isA<ReportOverlapRequired>()));
     expect(api.calls.where((r) => r.path == '/api/staff-reports'), isEmpty);
   });
 
-  test('confirmed electrical-wire report requires both mandatory task types', () {
-    final draft = ReportDraft(note: 'wire', photoPaths: const [], kind: ReportKind.potentialIncident,
-      type: 'Safety hazard', location: '', title: 'Exposed wire',
+  test('Safety Hazard accepts a single mapped task without a companion', () {
+    final draft = ReportDraft(note: 'hazard', photoPaths: const [], kind: ReportKind.potentialIncident,
+      type: 'Safety hazard', location: '', title: 'Hazard',
       suggestedAction: '', aiFields: const {}, live: true, typeCode: 'SAFETY_HAZARD',
-      zoneId: 'z-b', taskTypeCodes: const ['TT-12'], confirmedScenarioCode: 'EXPOSED_ELECTRICAL_WIRE');
-    expect(draft.validate(), 'Exposed electrical wire requires TT-12 and TT-13.');
-    expect(draft.withSelection(taskTypeCodes: ['TT-12', 'TT-13']).validate(), isNull);
+      zoneId: 'z-b', taskTypeCodes: const ['CUSTOM-1']);
+    expect(draft.validate(), isNull);
+    expect(draft.withSelection(taskTypeCodes: []).validate(), isNotNull);
   });
   test('maps shifts, eligibility, tasks and notifications from the API', () async {
     final (:repo, :api) = build();

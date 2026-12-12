@@ -879,7 +879,6 @@ class HttpOperationsRepository implements OperationsRepository {
       'reportCategory': draft.kind == ReportKind.potentialIncident ? 'POTENTIAL_INCIDENT' : 'ROUTINE_REQUEST',
     };
     if (draft.kind == ReportKind.potentialIncident) fields['incidentTypeCode'] = draft.typeCode;
-    if (draft.confirmedScenarioCode != null) fields['confirmedScenarioCode'] = draft.confirmedScenarioCode;
     if (draft.duplicateDecision != null) fields['duplicateDecision'] = draft.duplicateDecision;
     if (draft.routineTaskDecision != null) fields['routineTaskDecision'] = draft.routineTaskDecision;
     if (draft.handleMyself) fields['handleMyself'] = 'true';

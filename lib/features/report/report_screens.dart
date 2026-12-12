@@ -340,21 +340,6 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
     if (result != null) _update(draft.withSelection(taskTypeCodes: result));
   }
 
-  Future<void> _confirmScenario(ReportDraft draft) async {
-    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Confirm exposed electrical wire'),
-      content: const Text('Only select this if you personally confirmed an exposed electrical wire. This requires both isolation (TT-12) and electrical resolution (TT-13). AI cannot confirm it for you.'),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Not confirmed')),
-        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('I confirmed it'))],
-    ));
-    if (confirmed == true) {
-      _update(draft.withSelection(confirmedScenarioCode: 'EXPOSED_ELECTRICAL_WIRE', taskTypeCodes: ['TT-12', 'TT-13']));
-    }
-    if (confirmed == false && draft.confirmedScenarioCode != null) {
-      _update(draft.withSelection(clearScenario: true));
-    }
-  }
-
   Future<void> _send(ReportDraft draft) async {
     final problem = draft.validate();
     if (problem != null) {
@@ -466,12 +451,6 @@ class _ReportReviewScreenState extends ConsumerState<ReportReviewScreen> {
                 Divider(height: 1, color: c.border),
                 _Field(label: 'Corrective tasks', value: draft.taskTypeCodes.isEmpty ? 'Select tasks' : draft.taskTypeCodes.join(', '),
                   ai: false, onTap: () => _pickTasks(draft)),
-                if (draft.typeCode == 'SAFETY_HAZARD') ...[
-                  Divider(height: 1, color: c.border),
-                  _Field(label: 'Exposed electrical wire',
-                    value: draft.confirmedScenarioCode == null ? 'Not confirmed' : 'Staff confirmed — TT-12 + TT-13',
-                    ai: false, onTap: () => _confirmScenario(draft)),
-                ],
               ],
             ],
             Divider(height: 1, color: c.border),
