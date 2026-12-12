@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:supermarket_staff/core/providers.dart';
 import 'package:supermarket_staff/core/push_notifications.dart';
 import 'package:supermarket_staff/core/theme/app_colors.dart';
@@ -391,6 +392,31 @@ void main() {
       if (suggest) expect(request.note, contains('Suggested colleague: Hoàng Lan'));
     });
   }
+
+  appTest('My shifts opens a month calendar and moves between months', (tester, app) async {
+    await goTab(tester, 'Shifts');
+    await tapVisible(tester, text('Month'));
+    await settle(tester);
+    final now = DateTime.now();
+    final month = DateFormat('MMMM yyyy');
+    expect(text(month.format(now)), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous month'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Previous month'));
+    await settle(tester);
+    expect(text(month.format(DateTime(now.year, now.month - 2))), findsOneWidget);
+    expect(text('0 shifts · 0 h'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('month-day-15')));
+    await settle(tester);
+    expect(text(DateFormat('EEEE, MMM d').format(DateTime(now.year, now.month - 2, 15)).toUpperCase()), findsOneWidget);
+    expect(text('No shift'), findsOneWidget);
+
+    // The sheet closes and the strip moves to the picked week; Today brings it back.
+    expect(find.byTooltip('Previous month'), findsNothing);
+    await tapVisible(tester, text('Today'));
+    await settle(tester);
+    expect(text('Check in'), findsOneWidget);
+  });
 
   appTest('shift swap: pick a colleague, they accept, then the Manager approves', (tester, app) async {
     await goTab(tester, 'Shifts');

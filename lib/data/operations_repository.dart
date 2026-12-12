@@ -7,6 +7,10 @@ import 'models.dart';
 abstract class OperationsRepository {
   // Shifts, check-in and swaps
   Stream<List<Shift>> watchShifts();
+
+  /// Adds the shifts of the month of [month] to [watchShifts], which otherwise covers the coming weeks.
+  /// Throws [OperationFailed] when they cannot be read.
+  Future<void> loadShiftMonth(DateTime month);
   Future<Shift> checkIn(String shiftId);
 
   /// Saves the check-out time. Opens when the shift ends; throws [CheckOutTooEarly] before that.

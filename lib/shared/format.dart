@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:intl/intl.dart';
 
 final _hm = DateFormat('HH:mm');
@@ -8,6 +10,10 @@ String hm(DateTime t) => _hm.format(t.toLocal());
 String dayShort(DateTime t) => _dayShort.format(t.toLocal());
 String dayLong(DateTime t) => _dayLong.format(t.toLocal());
 String timeRange(DateTime a, DateTime b) => '${hm(a)}–${hm(b)}';
+
+/// The loaded photo itself, not a copy: `Image.memory` decodes again, and flickers, whenever it
+/// gets another instance, and screens with photos rebuild on every poll.
+Uint8List imageBytes(List<int> bytes) => bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
 
 /// "Zone B · Checkout 3": the zone's short name plus the spot, when there is one.
 String place(String zoneName, String location) =>

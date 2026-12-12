@@ -227,6 +227,10 @@ class DemoOperationsRepository implements OperationsRepository, DemoControls {
   @override
   Stream<List<Shift>> watchShifts() => _shifts.stream;
 
+  /// Every demo shift is already in [watchShifts].
+  @override
+  Future<void> loadShiftMonth(DateTime month) async {}
+
   @override
   Stream<Eligibility> watchEligibility() {
     _refreshEligibility();

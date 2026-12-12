@@ -11,24 +11,12 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
+import 'shift_calendar.dart';
 import 'swap_screens.dart';
 
 final _weekday = DateFormat('EEE');
 final _month = DateFormat('MMM');
 final _dayHeader = DateFormat('EEEE, MMM d');
-
-DateTime _dateOnly(DateTime t) {
-  final l = t.toLocal();
-  return DateTime(l.year, l.month, l.day);
-}
-
-/// Shifts that touch [day]: one that starts that day, or an overnight shift that runs into it.
-List<Shift> _shiftsOn(Iterable<Shift> shifts, DateTime day) {
-  final from = _dateOnly(day);
-  final to = from.add(const Duration(days: 1));
-  return shifts.where((s) => s.start.toLocal().isBefore(to) && s.end.toLocal().isAfter(from)).toList()
-    ..sort((a, b) => a.start.compareTo(b.start));
-}
 
 class MyShiftsScreen extends ConsumerStatefulWidget {
   const MyShiftsScreen({super.key});
@@ -41,6 +29,12 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
   bool _checkingIn = false;
   String? _checkInError;
   DateTime? _selected;
+
+  /// Opens the month calendar; the day picked there becomes the selected day of the strip.
+  Future<void> _pickFromMonth(DateTime selected) async {
+    final day = await showShiftCalendar(context, selected);
+    if (day != null && mounted) setState(() => _selected = day);
+  }
 
   Future<void> _checkIn(Shift shift) async {
     setState(() {
@@ -70,9 +64,31 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
     final awaiting = ref.watch(swapsAwaitingMeProvider);
     final incoming = ref.watch(incomingSwapByShiftProvider);
     final repo = ref.read(operationsRepositoryProvider);
-    final selected = _selected ?? _dateOnly(now);
+    final selected = _selected ?? dateOnly(now);
+    final stripStart = _stripStart(now, selected);
+    final away = stripStart != _stripStart(now, dateOnly(now));
+    // The coming weeks are always loaded; a strip further away needs the months it covers.
+    final stripEnd = DateTime(stripStart.year, stripStart.month, stripStart.day + _stripDays - 1);
+    AsyncValue<void>? monthLoad;
+    if (away) {
+      for (final month in {DateTime(stripStart.year, stripStart.month), DateTime(stripEnd.year, stripEnd.month)}) {
+        final load = ref.watch(shiftMonthProvider(month));
+        if (month.year == selected.year && month.month == selected.month) monthLoad = load;
+      }
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('My shifts')),
+      appBar: AppBar(
+        title: const Text('My shifts'),
+        actions: [
+          if (away) TextButton(onPressed: () => setState(() => _selected = null), child: const Text('Today')),
+          TextButton.icon(
+            onPressed: () => _pickFromMonth(selected),
+            icon: const Icon(Icons.calendar_month_outlined, size: 20),
+            label: const Text('Month'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: shifts.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EmptyState(
@@ -82,7 +98,7 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
           action: OutlinedButton(onPressed: repo.refresh, child: const Text('Try again')),
         ),
         data: (all) {
-          final onDay = _shiftsOn(all, selected);
+          final onDay = shiftsOn(all, selected);
           return RefreshIndicator(
             onRefresh: repo.refresh,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
@@ -102,7 +118,7 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
               _DayStrip(now: now, selected: selected, shifts: all, onSelect: (day) => setState(() => _selected = day)),
               GroupLabel(_dayHeader.format(selected)),
               if (onDay.isEmpty)
-                AppCard(child: Text('No shift', style: Theme.of(context).textTheme.bodyMedium))
+                AppCard(child: Text(monthLoad == null || monthLoad.hasValue ? 'No shift' : monthLoad.isLoading ? 'Loading…' : 'Not loaded', style: Theme.of(context).textTheme.bodyMedium))
               else
                 for (final shift in onDay) ...[
                   if (identical(shift, today) || shift.shiftId == today?.shiftId)
@@ -144,7 +160,17 @@ class _MyShiftsScreenState extends ConsumerState<MyShiftsScreen> {
   }
 }
 
-/// A scrollable calendar strip: this week and the next two, each day with its month.
+const _stripDays = 21;
+
+/// The strip shows this week and the next two, or the three weeks from a [selected] day outside them.
+DateTime _stripStart(DateTime now, DateTime selected) {
+  DateTime monday(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1));
+  final start = monday(dateOnly(now));
+  final end = DateTime(start.year, start.month, start.day + _stripDays);
+  return selected.isBefore(start) || !selected.isBefore(end) ? monday(selected) : start;
+}
+
+/// A scrollable calendar strip of three weeks, each day with its month.
 class _DayStrip extends StatelessWidget {
   const _DayStrip({required this.now, required this.selected, required this.shifts, required this.onSelect});
   final DateTime now;
@@ -155,11 +181,13 @@ class _DayStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final today = _dateOnly(now);
-    final start = today.subtract(Duration(days: today.weekday - 1));
-    final days = [for (var i = 0; i < 21; i++) DateTime(start.year, start.month, start.day + i)];
+    final today = dateOnly(now);
+    final start = _stripStart(now, selected);
+    final days = [for (var i = 0; i < _stripDays; i++) DateTime(start.year, start.month, start.day + i)];
     final initial = days.indexWhere((d) => d == selected).clamp(0, days.length - 1);
     return SingleChildScrollView(
+      // Another range starts at its own scroll position.
+      key: ValueKey(start),
       scrollDirection: Axis.horizontal,
       controller: ScrollController(initialScrollOffset: ((initial - 2).clamp(0, days.length) * 62).toDouble()),
       child: Row(children: [
@@ -169,7 +197,7 @@ class _DayStrip extends StatelessWidget {
           final day = days[i];
           final isSelected = day == selected;
           final isToday = day == today;
-          final hasShift = _shiftsOn(shifts, day).isNotEmpty;
+          final hasShift = shiftsOn(shifts, day).isNotEmpty;
           final fg = isSelected ? c.onPrimary : c.text;
           return Semantics(
             button: true,

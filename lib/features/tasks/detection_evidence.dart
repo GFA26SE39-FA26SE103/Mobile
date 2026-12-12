@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -79,7 +77,7 @@ class _Thumbnail extends StatelessWidget {
                       child: InteractiveViewer(
                         minScale: 1,
                         maxScale: 4,
-                        child: Center(
+                        child: SizedBox.expand(
                           child: _DetectionPhoto(url: frame.imageUrl),
                         ),
                       ),
@@ -126,8 +124,9 @@ class _DetectionPhoto extends ConsumerWidget {
         .watch(evidenceImageProvider(url))
         .when(
           data: (bytes) => Image.memory(
-            Uint8List.fromList(bytes),
+            imageBytes(bytes),
             fit: BoxFit.contain,
+            gaplessPlayback: true,
             errorBuilder: (_, _, _) => unavailable(),
           ),
           loading: () => Center(

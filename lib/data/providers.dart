@@ -44,6 +44,11 @@ final demoControlsProvider = Provider<DemoControls?>((ref) {
 
 final shiftsProvider = StreamProvider<List<Shift>>((ref) => ref.watch(operationsRepositoryProvider).watchShifts());
 
+/// Reads one month into [shiftsProvider], for the month calendar. The argument is its first day.
+final shiftMonthProvider = FutureProvider.autoDispose.family<void, DateTime>(
+  (ref, month) => ref.watch(operationsRepositoryProvider).loadShiftMonth(month),
+);
+
 final swapRequestsProvider = StreamProvider<List<ShiftSwapRequest>>(
   (ref) => ref.watch(operationsRepositoryProvider).watchSwapRequests(),
 );

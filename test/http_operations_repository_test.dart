@@ -492,6 +492,32 @@ void main() {
     expect(api.calls.firstWhere((c) => c.path == '/api/me/shifts').queryParameters['from'], '2026-11-29');
   });
 
+  test('a calendar month joins the coming shifts, stays after a poll and drops what the server removed', () async {
+    final (:repo, :api) = build();
+    final february = DateTime(2027, 2, 10, 14);
+    var monthShifts = [shiftJson()..['shiftAssignmentId'] = 'sa-feb'..['startsAt'] = utc(february)..['endsAt'] = utc(february.add(const Duration(hours: 4)))];
+    api.on('GET /api/me/shifts', (r) => r.queryParameters['from'] == '2027-02-01' ? monthShifts : [shiftJson()]);
+    Future<List<String>> ids() async => [for (final s in await repo.watchShifts().first) s.shiftId];
+    await repo.refresh();
+
+    await repo.loadShiftMonth(DateTime(2027, 2));
+    expect(api.calls.last.queryParameters, {'from': '2027-02-01', 'to': '2027-02-28'});
+    expect(await ids(), ['sa-1', 'sa-feb']);
+    await repo.refresh();
+    expect(await ids(), ['sa-1', 'sa-feb']);
+
+    // A month that cannot be read is reported and does not touch the shifts on screen.
+    api.on('GET /api/me/shifts', (r) => r.queryParameters['from'] == '2027-02-01' ? const Problem(503, 'DOWN', 'Down.') : [shiftJson()]);
+    await expectLater(repo.loadShiftMonth(DateTime(2027, 2)), throwsA(isA<OperationFailed>()));
+    await repo.refresh();
+    expect(await ids(), ['sa-1', 'sa-feb']);
+
+    monthShifts = [];
+    api.on('GET /api/me/shifts', (r) => r.queryParameters['from'] == '2027-02-01' ? monthShifts : [shiftJson()]);
+    await repo.refresh();
+    expect(await ids(), ['sa-1']);
+  });
+
   test('an open offer is delivered once, and again when it is re-offered', () async {
     final (:repo, :api) = build();
     final delivered = <TaskOffer>[];

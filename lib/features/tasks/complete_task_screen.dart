@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -402,7 +401,7 @@ class EvidenceImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     return ref.watch(evidenceImageProvider(url)).when(
-          data: (bytes) => Image.memory(Uint8List.fromList(bytes), fit: fit, gaplessPlayback: true,
+          data: (bytes) => Image.memory(imageBytes(bytes), fit: fit, gaplessPlayback: true,
               errorBuilder: (_, _, _) => Container(color: c.placeholder, alignment: Alignment.center, child: Icon(Icons.broken_image_outlined, color: c.textDim))),
           loading: () => Container(color: c.placeholder, alignment: Alignment.center, child: const CircularProgressIndicator(strokeWidth: 2)),
           error: (_, _) => Container(color: c.placeholder, alignment: Alignment.center, child: Icon(Icons.broken_image_outlined, color: c.textDim)),

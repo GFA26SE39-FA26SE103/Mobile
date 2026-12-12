@@ -84,6 +84,29 @@ void main() {
     },
   );
 
+  testWidgets('a poll that rebuilds the card keeps the decoded photo', (tester) async {
+    Widget card() => ProviderScope(
+      overrides: [evidenceImageProvider(taskUrl).overrideWith((ref) async => photo())],
+      child: MaterialApp(
+        theme: buildTheme(AppColors.light, Brightness.light),
+        home: Scaffold(
+          body: DetectionEvidenceCard(
+            frames: [DetectionEvidence(priority: 'CRITICAL', capturedAt: captured, imageUrl: taskUrl)],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card());
+    await settle(tester);
+    final before = tester.widget<Image>(find.byType(Image));
+    await tester.pumpWidget(card());
+    await tester.pump();
+    final after = tester.widget<Image>(find.byType(Image));
+    expect(identical(before, after), isFalse);
+    expect(after.image, before.image);
+    expect(after.gaplessPlayback, isTrue);
+  });
+
   testWidgets(
     'an unavailable offer image can retry without disabling Handle now',
     (tester) async {

@@ -210,15 +210,46 @@ class HttpOperationsRepository implements OperationsRepository {
 
   Future<List<Shift>> _loadShifts() async {
     final now = clock();
-    final today = DateTime(now.year, now.month, now.day);
     // Include the previous Sunday on Mondays for shifts still running after midnight.
     final daysBack = now.weekday == DateTime.monday ? 1 : now.weekday - 1;
-    final from = today.subtract(Duration(days: daysBack));
-    final data = await _get('/api/me/shifts', {'from': _date(from), 'to': _date(today.add(const Duration(days: 14)))});
+    final from = DateTime(now.year, now.month, now.day - daysBack);
+    // To the end of the day strip: this week and the next two.
+    final to = DateTime(now.year, now.month, now.day - (now.weekday - 1) + 20);
+    final near = await _fetchShifts(from, to);
+    if (_shownMonth case final month?) {
+      final (first, last) = _monthRange(month);
+      try {
+        final fresh = await _fetchShifts(first, last);
+        return _replaceShifts(first, last, fresh, _replaceShifts(from, to, near));
+      } on _Failure {
+        // Keep the month already on screen; the next poll reads it again.
+      }
+    }
+    return _replaceShifts(from, to, near);
+  }
+
+  /// The month last opened in the calendar; polls keep it up to date.
+  DateTime? _shownMonth;
+
+  static (DateTime, DateTime) _monthRange(DateTime month) => (DateTime(month.year, month.month), DateTime(month.year, month.month + 1, 0));
+
+  Future<List<Shift>> _fetchShifts(DateTime from, DateTime to) async {
+    final data = await _get('/api/me/shifts', {'from': _date(from), 'to': _date(to)});
     // A shift the Manager cancelled cannot be checked into or swapped; its notification says so.
     return [
       for (final s in data as List)
         if ((s as Map)['status'] != 'CANCELLED') _shiftOf(s),
+    ];
+  }
+
+  /// [known] (the current shifts by default) with the days [from]–[to] replaced by what the server just returned.
+  List<Shift> _replaceShifts(DateTime from, DateTime to, List<Shift> fresh, [List<Shift>? known]) {
+    final end = DateTime(to.year, to.month, to.day + 1);
+    final ids = {for (final s in fresh) s.shiftId};
+    return [
+      for (final s in known ?? _shifts.value ?? const <Shift>[])
+        if (!ids.contains(s.shiftId) && (s.start.toLocal().isBefore(from) || !s.start.toLocal().isBefore(end))) s,
+      ...fresh,
     ]..sort((a, b) => a.start.compareTo(b.start));
   }
 
@@ -475,6 +506,18 @@ class HttpOperationsRepository implements OperationsRepository {
 
   @override
   Stream<List<Shift>> watchShifts() => _shifts.stream;
+
+  @override
+  Future<void> loadShiftMonth(DateTime month) async {
+    _shownMonth = month;
+    final (first, last) = _monthRange(month);
+    try {
+      final fresh = await _fetchShifts(first, last);
+      _shifts.value = _replaceShifts(first, last, fresh);
+    } on _Failure catch (f) {
+      throw OperationFailed(f.message);
+    }
+  }
 
   @override
   Stream<Eligibility> watchEligibility() => _eligibility.stream;
